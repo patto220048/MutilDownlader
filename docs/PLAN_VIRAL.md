@@ -1,6 +1,6 @@
 # Kế hoạch GĐ 7: đưa "Săn video viral" (F:\tiktok-video-virals) vào MutilDownlader
 
-Ngày lập: 2026-12-11 · Trạng thái: **7a, 7b xong (2026-12-11)**, 7c chưa làm
+Ngày lập: 2026-12-11 · Trạng thái: **7a, 7b, 7c xong (2026-12-11)**
 
 > Khác kế hoạch ở 7a: dữ liệu viral nằm ở file riêng `viral.db` (cạnh `data.db`, tên bảng giữ như TVV) thay vì bảng tiền tố `v_` trong `data.db`, để bộ thu thập (kể cả tiến trình `--collect` từ Task Scheduler) ghi nhiều không khoá hàng đợi tải. Danh sách video lấy từ cache `scores` bằng SQL (LIMIT/OFFSET), không giữ cả bảng trong RAM.
 
@@ -200,6 +200,8 @@ Khi 7a chạy ổn, **bạn** quyết định tắt task cũ `TikTokViralCollect
   - Model mặc định `claude-opus-5-5`, chọn được `claude-haiku-5-5`. Key lấy từ Cài đặt hoặc biến môi trường. Kết quả lưu `v_ai_analyses`.
   - **Whisper không đóng gói vào exe**: quá nặng (thư viện + model ~0,5 GB). Mặc định chỉ dùng phụ đề có sẵn của video (yt-dlp lấy được phụ đề TikTok/YouTube nếu có). Có thể bật Whisper ở dạng plugin tải riêng; việc này cần bạn đồng ý trước khi làm.
   - Gửi lên Claude chỉ gồm khung hình, số liệu và chữ của video, **không gửi gì khác của máy**.
+
+> **7c đã làm (2026-12-11):** cả ba mục. Telegram và YouTube thử bằng token/key giả (báo lỗi đúng) và test tự động; chưa thử với token/key thật. AI dùng Anthropic SDK chính thức (`claude-opus-5-5`, effort chọn được, `fallbacks: "default"` khi Claude từ chối vì an toàn; Haiku không có fallback). Phụ đề: lấy phụ đề có sẵn, với YouTube chỉ lấy bản gốc / vi / en (bỏ bản dịch máy). Bản phân tích cũ của TVV hiển thị lại được ($0,088/lượt Opus). Exe 46 → 60 MB (pydantic, httpx2 của SDK; bỏ `tzdata` không dùng).
 
 ## 6. Rủi ro và cách xử lý
 

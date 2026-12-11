@@ -32,6 +32,10 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 - **🏆 Top theo ngách:** top 5 mỗi ngách (≥10 video) theo điểm trong ngách.
 - **⭐ Sổ ý tưởng:** ☆ trên thẻ để lưu nhanh, hoặc lưu kèm ghi chú trong popup; bảng 💡 Ý tưởng → 🎬 Đang làm → ✅ Đã đăng, xuất Markdown.
 - **Popup video:** "▶ Xem video ngay đây" tải bản xem trước H.264 vào bộ nhớ tạm (giữ 40 video, không tính là đã tải). Bình luận cần cookie TikTok đã đăng nhập (Cài đặt), vì TikTok từ chối khách.
+- **Tuỳ chọn (Cài đặt → Săn viral, tắt cho tới khi dán key/token):**
+  - **Telegram:** báo video nóng sau mỗi lượt (mỗi video một lần), báo khi thu thập hỏng/chạy lại, bản tin 8:00.
+  - **YouTube Shorts:** key YouTube Data API v3 miễn phí; bảng thịnh hành + tìm theo từ khoá, đếm quota 10.000/ngày. Lọc nền tảng TikTok / YouTube / Tất cả; tải bằng engine yt-dlp của app.
+  - **🤖 Phân tích AI** trong popup: gửi ~6 khung hình + phụ đề có sẵn + số liệu cho Claude (mặc định Opus 5.5, ≈ $0,05–0,15/lượt), kết quả lưu lại; không dùng Whisper.
 - Không cần Docker/dtk: app tự ký request TikTok. Dữ liệu nằm ở `%LOCALAPPDATA%\MutilDownlader\viral.db`.
 
 ## Chống bị chặn khi tải nhiều Douyin

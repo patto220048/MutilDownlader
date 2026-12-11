@@ -33,10 +33,27 @@ def _prune() -> None:
             pass
 
 
+def ytdlp_opts(proxy: str = "") -> dict:
+    """Base yt-dlp options shared with the download engine: JS runtime (YouTube) and ffmpeg."""
+    from engines.base import find_ffmpeg, find_js_runtime
+    from core.store import Store
+
+    opts: dict = {"quiet": True, "no_warnings": True}
+    ff = find_ffmpeg(Store().settings().get("ffmpeg_path", ""))
+    if ff:
+        opts["ffmpeg_location"] = ff
+    js = find_js_runtime()
+    if js:
+        opts["js_runtimes"] = js
+    if proxy:
+        opts["proxy"] = proxy
+    return opts
+
+
 def fetch_preview(video_id: str, url: str, proxy: str = "") -> Path:
     """A playable copy in the preview cache (not the downloads folder, not marked as downloaded).
     H.264 first: WebView2 cannot decode H.265 without the paid HEVC extension."""
-    if not re.fullmatch(r"\d{5,25}", video_id or ""):
+    if not re.fullmatch(r"\d{5,25}|[A-Za-z0-9_-]{11}", video_id or ""):
         raise ValueError("bad id")
     dest = preview_dir() / f"{video_id}.mp4"
     if dest.exists() and dest.stat().st_size > 0:
@@ -56,11 +73,12 @@ def fetch_preview(video_id: str, url: str, proxy: str = "") -> Path:
         from engines.ytdlp_engine import _yt_dlp
 
         yt_dlp = _yt_dlp()
-        opts = {"quiet": True, "no_warnings": True, "noprogress": True,
-                "format": "best[vcodec^=h264][ext=mp4]/best[vcodec^=avc][ext=mp4]/best[ext=mp4]/best",
-                "outtmpl": str(dest.with_suffix(".%(ext)s")), "overwrites": True, "retries": 2}
-        if proxy:
-            opts["proxy"] = proxy
+        opts = ytdlp_opts(proxy)
+        opts.update({"noprogress": True, "outtmpl": str(dest.with_suffix(".%(ext)s")), "overwrites": True,
+                     "retries": 2, "merge_output_format": "mp4",
+                     # YouTube has no small single-file H.264 any more: merge ≤720p AVC + AAC with ffmpeg
+                     "format": "best[vcodec^=h264][ext=mp4]/best[vcodec^=avc][ext=mp4]/"
+                               "bv*[vcodec^=avc][height<=720]+ba[ext=m4a]/best[ext=mp4]/best"})
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 ydl.download([url])
@@ -87,7 +105,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        m = re.fullmatch(rf"/{self.token}/(\d+)\.mp4", self.path.split("?")[0])
+        m = re.fullmatch(rf"/{self.token}/([A-Za-z0-9_-]+)\.mp4", self.path.split("?")[0])
         f = preview_dir() / f"{m.group(1)}.mp4" if m else None
         if not f or not f.is_file():
             self.send_error(404)

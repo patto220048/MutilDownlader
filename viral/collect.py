@@ -108,8 +108,10 @@ def refresh_video(con, vid: str, ts: str, region: str) -> bool:
 
 
 # ------------------------------------------------------------------ one pass
-def run_once(opts: dict | None = None, log=print) -> dict:
+def run_once(opts: dict | None = None, log=print, settings: dict | None = None) -> dict:
+    """`settings` (the app settings) turns on the optional parts: YouTube Shorts and Telegram."""
     o = {**DEFAULTS, **(opts or {})}
+    st = settings or {}
     if not db.try_lock("collect", ttl=3 * 3600):
         return {"ok": False, "error": "Đang có một lượt thu thập khác chạy."}
     con = db.connect()
@@ -164,9 +166,21 @@ def run_once(opts: dict | None = None, log=print) -> dict:
         note_tr = ""
         log(f"Dừng lượt: {e}")
     finally:
+        note_yt = ""
+        if st.get("yt_key") and st.get("yt_enabled", True):  # independent of TikTok: runs even after a block
+            from viral import youtube
+            try:
+                yr = youtube.run(st, log, progress=lambda m: _state(running=True, phase="youtube", done=0,
+                                                                    total=0, msg=m))
+                note_yt = f" yt={yr['trending'] + yr['searched']}/{yr['refreshed']}"
+                errors += yr["errors"]
+            except Exception as e:  # noqa: BLE001
+                errors += 1
+                log(f"YouTube LỖI {e}")
         con.execute("UPDATE runs SET finished_at=?, videos_seen=?, errors=?, note=? WHERE id=?",
                     (db.now_iso(), len(seen) + refreshed, errors,
-                     (note + " | " if note else "") + f"hashtag={len(seen)} refresh={refreshed}" + note_tr, run_id))
+                     (note + " | " if note else "") + f"hashtag={len(seen)} refresh={refreshed}" + note_tr + note_yt,
+                     run_id))
         con.commit()
         try:
             scoring.refresh()
@@ -174,6 +188,11 @@ def run_once(opts: dict | None = None, log=print) -> dict:
             _state(running=False, phase="", msg="", done=0, total=0)
             db.unlock("collect")
     log(f"Xong: {len(seen)} video từ hashtag, {refreshed} video chụp lại, {errors} lỗi")
+    if st.get("tg_token") and st.get("tg_chat"):
+        from viral import notify
+        # "down" only when TikTok could not be reached at all, not for a few failed hashtags
+        down = bool(note) or (tags and not seen and errors >= len(tags))
+        notify.after_run(st, not down, note or f"{errors} lỗi, không lấy được video nào.", log)
     return {"ok": not note, "seen": len(seen), "refreshed": refreshed, "errors": errors, "note": note}
 
 
@@ -293,7 +312,7 @@ class Scheduler:
                     self._busy = True
                     run_once({"pages": s.get("viral_pages") or 3, "region": s.get("viral_region") or "VN",
                               "trends": bool(s.get("viral_trends", True))},
-                             log=lambda *_: None)
+                             log=lambda *_: None, settings=s)
             except Exception as e:  # never let the thread die
                 _state(running=False, msg="", last_error=f"{type(e).__name__}: {e}")
             finally:

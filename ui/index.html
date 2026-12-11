@@ -62,6 +62,7 @@
         <select id="vMode" class="input" style="width:220px">
           <option value="auto">Hashtag / @kênh (không cần đăng nhập)</option>
           <option value="keyword">Đúng cụm từ (cần cookie TikTok)</option>
+          <option value="youtube">YouTube Shorts (cần API key)</option>
         </select>
         <button class="btn primary" id="vGo">Săn ngay</button>
       </div>
@@ -81,6 +82,7 @@
     <div id="vHuntBox" class="card vhunt" hidden></div>
 
     <div class="card vfilters">
+      <label>Nền tảng<div class="seg" id="fPlat"><button data-v="tiktok" class="on">TikTok</button><button data-v="youtube">YouTube</button><button data-v="all">Tất cả</button></div></label>
       <label>Ngách<select id="fNiche" class="input"></select></label>
       <label>Thang điểm<div class="seg" id="fScale"><button data-v="0" class="on">Toàn bộ</button><button data-v="1">Theo ngách</button></div></label>
       <label>Đăng trong<select id="fDays" class="input">
@@ -168,6 +170,53 @@
       <div class="row">
         <span class="muted grow" id="impState">Nhập video và lịch sử số liệu từ F:\tiktok-video-virals (file cũ chỉ được đọc, không bị sửa).</span>
         <button class="btn ghost sm" type="button" id="impBtn">Nhập dữ liệu…</button>
+      </div>
+
+      <h3>Săn viral · Telegram <small class="muted">(tuỳ chọn)</small></h3>
+      <p class="muted">Trên Telegram nhắn <b>@BotFather</b> → <code>/newbot</code> → nhận token. Mở bot vừa tạo, bấm <b>Start</b>, rồi dán token vào đây và bấm “Kết nối”.</p>
+      <div class="row">
+        <label class="grow">Token bot<input class="input" type="password" name="tg_token" id="tgToken" autocomplete="off"></label>
+        <button class="btn ghost sm" type="button" id="tgSetup">Kết nối &amp; gửi thử</button>
+      </div>
+      <div class="row"><span class="muted grow" id="tgState"></span>
+        <button class="btn ghost sm" type="button" id="tgHot">Gửi thử 1 video nóng</button>
+        <button class="btn ghost sm" type="button" id="tgDigest">Gửi bản tin ngay</button></div>
+      <label class="chk"><input type="checkbox" name="tg_alerts"> Báo video nóng sau mỗi lượt thu thập (mỗi video chỉ báo một lần)</label>
+      <div class="row">
+        <label>Điểm ≥<input class="input sm" type="number" min="50" max="100" step="5" name="tg_min_score"></label>
+        <label>Đăng chưa quá (giờ)<input class="input sm" type="number" min="1" max="168" name="tg_max_age_h"></label>
+        <label>Tối đa tin/lượt<input class="input sm" type="number" min="1" max="20" name="tg_max_per_run"></label>
+      </div>
+      <label class="chk"><input type="checkbox" name="tg_accel_only"> Chỉ video đang 🚀 tăng tốc</label>
+      <label class="chk"><input type="checkbox" name="tg_followed_only"> Chỉ video thuộc ngách đang theo dõi</label>
+      <label class="chk"><input type="checkbox" name="tg_niche_score"> So điểm trong từng ngách (ngách nhỏ như rubik cũng được báo)</label>
+      <label class="chk"><input type="checkbox" name="tg_digest"> Bản tin sáng: gửi trong lượt thu thập đầu tiên sau 8:00 mỗi ngày</label>
+
+      <h3>Săn viral · YouTube Shorts <small class="muted">(tuỳ chọn, miễn phí)</small></h3>
+      <p class="muted">Google Cloud Console → bật <b>YouTube Data API v3</b> → Credentials → <b>API key</b>. Miễn phí 10.000 đơn vị/ngày: mỗi lượt thu thập lấy bảng thịnh hành (1 đơn vị), cứ vài giờ tìm theo từ khoá (100 đơn vị/từ).</p>
+      <div class="row">
+        <label class="grow">API key<input class="input" type="password" name="yt_key" id="ytKey" autocomplete="off"></label>
+        <button class="btn ghost sm" type="button" id="ytTest">Kiểm tra</button>
+      </div>
+      <div class="row"><span class="muted grow" id="ytState"></span></div>
+      <label class="chk"><input type="checkbox" name="yt_enabled"> Thu thập YouTube Shorts trong mỗi lượt</label>
+      <label class="chk"><input type="checkbox" name="yt_watch_niches"> Tìm cả các ngách đang theo dõi</label>
+      <div class="row">
+        <label>Tìm theo từ khoá mỗi (giờ)<input class="input sm" type="number" min="1" max="48" name="yt_search_hours"></label>
+      </div>
+      <label>Từ khoá <small>(mỗi dòng: <code>từ khoá | ngách</code>)</small><textarea class="input" rows="5" name="yt_keywords"></textarea></label>
+
+      <h3>Săn viral · Phân tích AI <small class="muted">(tuỳ chọn, tính phí theo lượt)</small></h3>
+      <p class="muted">Nút “🤖 Phân tích AI” trong popup video gửi cho Claude khoảng 6 khung hình, phụ đề của video (nếu có) và số liệu — không gửi gì khác của máy. Lấy key ở <b>console.anthropic.com</b> → API Keys. Để trống thì app dùng biến môi trường <code>ANTHROPIC_API_KEY</code> hoặc đăng nhập <code>ant auth login</code> nếu có.</p>
+      <label>Claude API key<input class="input" type="password" name="ai_key" autocomplete="off"></label>
+      <div class="row">
+        <label>Model<select class="input" name="ai_model">
+          <option value="claude-opus-5-5">Claude Opus 5.5 (kỹ nhất, ≈ $0,05–0,15/lượt)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 (rẻ ~40 lần, nông hơn)</option></select></label>
+        <label>Độ kỹ<select class="input sm" name="ai_effort">
+          <option value="low">Thấp</option><option value="medium">Vừa</option><option value="high">Cao</option></select></label>
+        <label>Số khung hình<input class="input sm" type="number" min="1" max="12" name="ai_frames"></label>
       </div>
       <h3>Công cụ</h3>
       <label>Đường dẫn ffmpeg.exe <small id="ffState"></small><input class="input" name="ffmpeg_path" placeholder="Để trống = tự tìm"></label>

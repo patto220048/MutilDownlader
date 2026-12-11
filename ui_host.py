@@ -52,6 +52,7 @@ class Api:
         self._last_clip = ""
         self._import: dict = {"running": False}
         from viral.collect import Scheduler
+        self._ai: dict = {}
         self._sched = Scheduler(self._mgr.store.settings)
 
     # ---- startup / state
@@ -204,6 +205,19 @@ class Api:
     def v_hunt(self, keyword: str, mode: str = "auto", label: str = "") -> dict:
         from viral import collect
         s = self._mgr.settings
+        if mode == "youtube":
+            from viral import scoring, youtube
+            def go():
+                q = keyword.strip().lstrip("#")
+                try:
+                    n = youtube.hunt(s, q, label or q)
+                except youtube.YtError as e:
+                    from core.errors import DownloadError
+                    raise DownloadError(str(e)) from e
+                scoring.refresh()
+                return {"keyword": q, "niche": label or q, "count": n, "tags_done": [], "errors": [], "related": [],
+                        "platform": "youtube", "quota": youtube.quota_used()}
+            return self._viral_call(go)
         return self._viral_call(lambda: collect.hunt(keyword, s.get("viral_region") or "VN",
                                                       int(s.get("viral_pages") or 3), label=label or None, mode=mode,
                                                       cookie=s.get("tiktok_cookie", "")))
@@ -327,8 +341,83 @@ class Api:
                                   Path(self._mgr.settings["out_dir"]).expanduser())
         return path
 
+    # ---- GĐ 7c: Telegram / YouTube / AI
+    def v_tg_setup(self, token: str) -> dict:
+        from viral import notify
+        def go():
+            try:
+                r = notify.setup(token or "")
+            except notify.TgError as e:
+                return {"ok": False, "error": str(e)}
+            self._mgr.store.save_settings({"tg_token": (token or "").strip(), "tg_chat": r["chat"]})
+            self._mgr.apply_settings(self._mgr.store.settings())
+            return r
+        return self._viral_call(go)
+
+    def v_tg_test(self, what: str = "digest") -> dict:
+        from viral import notify, service
+        s = self._mgr.settings
+        def go():
+            if not (s.get("tg_token") and s.get("tg_chat")):
+                return {"ok": False, "error": "Chưa kết nối Telegram."}
+            service.ensure_scores()
+            try:
+                if what == "hot":
+                    rows = notify.hot_candidates({**s, "tg_max_per_run": 1}) or \
+                        notify._rows("1=1", (), "s.score DESC", 1)
+                    notify.send(s, "🧪 <b>Tin thử</b>\n" + notify.video_message(rows[0]), photo=rows[0].get("cover_url"))
+                else:
+                    notify.maybe_digest(s, log=lambda *_: None, force=True)
+            except notify.TgError as e:
+                return {"ok": False, "error": str(e)}
+            return {}
+        return self._viral_call(go)
+
+    def v_yt_status(self) -> dict:
+        from viral import db as vdb, youtube
+        return self._viral_call(lambda: {"quota": youtube.quota_used(), "limit": youtube.DAILY_LIMIT,
+                                         "videos": vdb.connect().execute(
+                                             "SELECT count(*) FROM videos WHERE platform='youtube'").fetchone()[0]})
+
+    def v_yt_test(self, key: str = "") -> dict:
+        from viral import youtube
+        def go():
+            yt = youtube.YouTube(key or self._mgr.settings.get("yt_key", ""))
+            try:
+                items = yt.most_popular(self._mgr.settings.get("viral_region") or "VN")
+            except youtube.YtError as e:
+                return {"ok": False, "error": str(e)}
+            return {"shorts": sum(map(youtube.is_short, items)), "total": len(items), "quota": youtube.quota_used()}
+        return self._viral_call(go)
+
+    def v_ai_get(self, video_id: str) -> dict:
+        from viral import ai
+        job = self._ai.get(str(video_id)) or {}
+        return {"ok": True, "saved": ai.saved(str(video_id)), "job": {k: v for k, v in job.items() if k != "thread"},
+                "model": self._mgr.settings.get("ai_model") or "claude-opus-5-5", "models": ai.MODELS}
+
+    def v_ai_start(self, video_id: str, force: bool = False) -> dict:
+        from viral import ai
+        vid = str(video_id)
+        if (self._ai.get(vid) or {}).get("running"):
+            return {"ok": True}
+        job = self._ai[vid] = {"running": True, "msg": "Bắt đầu…", "error": "", "done": False}
+        s = dict(self._mgr.settings)
+
+        def work():
+            try:
+                ai.analyze(vid, s, force=bool(force), log=lambda m: job.update(msg=m))
+                job["done"] = True
+            except Exception as e:  # noqa: BLE001
+                job["error"] = str(e) or type(e).__name__
+            finally:
+                job["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"ok": True}
+
     def open_url(self, url: str):
-        if isinstance(url, str) and url.startswith("https://www.tiktok.com/"):
+        if isinstance(url, str) and url.startswith(("https://www.tiktok.com/", "https://www.youtube.com/")):
             webbrowser.open(url)
 
     def quit(self):

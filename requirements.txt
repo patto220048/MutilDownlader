@@ -1,3 +1,4 @@
 ﻿yt-dlp[default]>=2026.12.6
 curl_cffi>=0.14
 pywebview>=6.2
+anthropic>=2.20

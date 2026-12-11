@@ -18,6 +18,7 @@ a = Analysis(
         "IPython", "matplotlib", "numpy", "pandas", "PIL", "setuptools", "pip",
         "webview.platforms.qt", "webview.platforms.gtk", "webview.platforms.cocoa", "webview.platforms.android",
         "PyQt5", "PyQt6", "PySide2", "PySide6", "gi",
+        "tzdata",  # ~600 files; only pydantic's optional ZoneInfo validation would use it
     ],
     noarchive=False,
 )

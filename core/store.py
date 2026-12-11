@@ -54,6 +54,27 @@ DEFAULT_SETTINGS = {
     "viral_pages": 3,             # pages of ~20 videos per hashtag per pass
     "viral_region": "VN",
     "viral_trends": True,         # also snapshot sounds/hashtags worth watching (≈45 extra requests)
+    # GĐ 7c — all off until a key/token is pasted
+    "tg_token": "",
+    "tg_chat": "",
+    "tg_alerts": True,            # hot-video alerts after each pass (once a chat is linked)
+    "tg_min_score": 85,
+    "tg_max_age_h": 24,
+    "tg_accel_only": False,
+    "tg_followed_only": False,
+    "tg_niche_score": False,
+    "tg_max_per_run": 5,
+    "tg_digest": True,            # 8:00 morning digest
+    "yt_key": "",
+    "yt_enabled": True,
+    "yt_keywords": "review đồ ăn | Ẩm thực\nskincare | Làm đẹp\nhài hước | Giải trí\n"
+                   "du lịch việt nam | Du lịch\ncông nghệ | Công nghệ",
+    "yt_watch_niches": True,      # also search the niches followed in the viral tab
+    "yt_search_hours": 6,
+    "ai_key": "",                 # empty: ANTHROPIC_API_KEY or `ant auth login` profile
+    "ai_model": "claude-opus-5-5",
+    "ai_effort": "medium",
+    "ai_frames": 6,
 }
 
 SCHEMA = """

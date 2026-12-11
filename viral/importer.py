@@ -22,6 +22,11 @@ TABLES = [  # (table, columns) - same layout on both sides
     ("downloads", "video_id, path, size_bytes, downloaded_at"),
     ("item_snapshots", "kind, key, captured_at, content_count, view_count, label"),
     ("ideas", "video_id, title, note, status, source, created_at, updated_at"),
+    # GĐ 7c: videos already announced on Telegram are not announced again; saved AI analyses
+    ("alerts", "video_id, sent_at, score"),
+    ("notify_state", "key, value"),
+    ("ai_analyses", "video_id, created_at, model, has_transcript, frames, transcript, result_md, "
+                    "input_tokens, output_tokens, cost_usd"),
 ]
 DEFAULT_GUESS = Path(r"F:\tiktok-video-virals\data\tiktok.db")
 

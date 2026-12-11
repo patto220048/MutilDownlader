@@ -48,6 +48,14 @@ CREATE TABLE IF NOT EXISTS item_snapshots (
 CREATE TABLE IF NOT EXISTS ideas (
     id INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT, title TEXT, note TEXT,
     status TEXT NOT NULL DEFAULT 'idea', source TEXT, created_at TEXT, updated_at TEXT);
+-- GĐ 7c (same names as TVV)
+CREATE TABLE IF NOT EXISTS alerts (video_id TEXT PRIMARY KEY, sent_at TEXT, score REAL);
+CREATE TABLE IF NOT EXISTS notify_state (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS yt_quota (day TEXT PRIMARY KEY, units INTEGER);
+CREATE TABLE IF NOT EXISTS yt_state (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS ai_analyses (
+    video_id TEXT PRIMARY KEY, created_at TEXT, model TEXT, has_transcript INTEGER, frames INTEGER,
+    transcript TEXT, result_md TEXT, input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL);
 CREATE INDEX IF NOT EXISTS idx_item_snap ON item_snapshots(kind, key, captured_at);
 CREATE INDEX IF NOT EXISTS idx_ideas_video ON ideas(video_id);
 CREATE INDEX IF NOT EXISTS idx_tags_tag ON video_tags(tag);

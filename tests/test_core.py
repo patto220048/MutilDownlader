@@ -336,3 +336,103 @@ def test_comments_need_cookie_and_preview_rejects_bad_id():
         media.comments("123", cookie="")
     with _pytest.raises(ValueError):
         media.fetch_preview("../../etc", "https://x")
+
+
+# ---------------- săn viral (GĐ 7c)
+def _yt_item(vid, views, published="2026-12-10T00:00:00Z", dur="PT45S"):
+    return {"id": vid, "snippet": {"channelId": "UC1", "channelTitle": "Kênh A", "title": f"Clip {vid} #rubik",
+                                   "description": "", "publishedAt": published, "tags": ["Cube Tips"],
+                                   "thumbnails": {"high": {"url": "https://i.ytimg.com/x.jpg"}}},
+            "statistics": {"viewCount": str(views), "likeCount": "10", "commentCount": "2"},
+            "contentDetails": {"duration": dur}}
+
+
+def test_youtube_store_parse_and_quota(vdb):
+    from viral import youtube
+    assert youtube.iso_duration_ms("PT1M5S") == 65000 and youtube.iso_duration_ms("P0D") == 0
+    assert youtube.is_short(_yt_item("a", 1)) and not youtube.is_short(_yt_item("b", 1, dur="PT4M"))
+    con = vdb.connect()
+    chan = {"snippet": {"customUrl": "@kenha"}, "statistics": {"subscriberCount": "5000"}}
+    youtube.save_youtube(con, _yt_item("abcdefghijk", 900), chan, "yt:rubik", "rubik", "2026-12-10T01:00:00Z")
+    youtube.save_youtube(con, _yt_item("abcdefghijk", 1500), None, None, None, "2026-12-10T02:00:00Z")
+    con.commit()
+    v = con.execute("SELECT platform, url FROM videos").fetchone()
+    a = con.execute("SELECT handle, followers FROM authors").fetchone()
+    assert tuple(v) == ("youtube", "https://www.youtube.com/shorts/abcdefghijk")
+    assert tuple(a) == ("kenha", 5000)  # a stats refresh (no channel) keeps the @handle
+    assert {r[0] for r in con.execute("SELECT tag FROM video_tags")} == {"rubik", "cubetips"}
+    assert con.execute("SELECT count(*) FROM snapshots").fetchone()[0] == 2
+    assert youtube.parse_keywords("# note\nreview đồ ăn | Ẩm thực\nskincare\n\n") == [
+        {"query": "review đồ ăn", "niche": "Ẩm thực"}, {"query": "skincare", "niche": "skincare"}]
+    youtube._spend(100)
+    youtube._spend(1)
+    assert youtube.quota_used() == 101
+    con.execute("UPDATE yt_quota SET units=8450")
+    con.commit()
+    assert not youtube.YouTube("k").can_search()  # keeps the last 1,500 units for refreshes
+
+
+def test_telegram_alerts_once_health_on_change_and_digest_once_a_day(vdb, monkeypatch):
+    from viral import notify, scoring
+    con = vdb.connect()
+    now = time.time()
+    for i, ts in enumerate((now - 7200, now - 600)):  # two snapshots -> velocity measured
+        for k in range(12):
+            it = _item(str(500 + k), 1000 * (k + 1) * (i + 1) ** 3, now - 5 * 3600, tag="rubik")
+            it["author"]["uniqueId"] = f"c{k}"
+            vdb.save_web_item(con, it, "rubik", "rubik", vdb.ts_iso(ts))
+    con.commit()
+    scoring.refresh()
+    sent = []
+    monkeypatch.setattr(notify, "send", lambda s, text, photo=None: sent.append(text) or True)
+    s = {"tg_token": "t", "tg_chat": "1", "tg_min_score": 0, "tg_max_age_h": 24, "tg_max_per_run": 3}
+    assert notify.send_hot_alerts(s, log=lambda *_: None) == 3
+    assert notify.send_hot_alerts(s, log=lambda *_: None) == 3  # the next 3, never the same video twice
+    assert len({t for t in sent}) == 6 and con.execute("SELECT count(*) FROM alerts").fetchone()[0] == 6
+    assert notify.hot_candidates({**s, "tg_followed_only": True}) == []  # niche 'rubik' is not followed
+    sent.clear()
+    notify.report_health(s, True)
+    notify.report_health(s, False, "bị chặn")
+    notify.report_health(s, False, "bị chặn")
+    notify.report_health(s, True)
+    assert [t.split()[0] for t in sent] == ["⚠️", "✅"]
+    sent.clear()
+
+    class _DT:
+        @staticmethod
+        def now(tz=None):
+            from datetime import datetime
+            return datetime(2026, 12, 11, 9, 0, tzinfo=tz)
+    monkeypatch.setattr(notify, "datetime", _DT)
+    assert notify.maybe_digest(s, log=lambda *_: None) is True
+    assert notify.maybe_digest(s, log=lambda *_: None) is False  # once a day
+    assert sent[0].startswith("📬") and "11/12" in sent[0]
+
+
+def test_ai_analyze_request_shape_and_saved_row(vdb, monkeypatch):
+    from types import SimpleNamespace as NS
+    from viral import ai, media
+    con = vdb.connect()
+    vdb.save_web_item(con, _item("777777", 5000, 1_700_000_000, tag="rubik"), "rubik", "rubik", "2026-12-01T00:00:00Z")
+    con.commit()
+    reqs = []
+
+    def create(**kw):
+        reqs.append(kw)
+        return NS(stop_reason="end_turn", model=kw["model"], content=[NS(type="thinking"), NS(type="text", text="## 🎯 Vì sao")],
+                  usage=NS(input_tokens=1000, output_tokens=500, cache_read_input_tokens=0, cache_creation_input_tokens=0))
+    monkeypatch.setattr(ai, "_client", lambda s: NS(beta=NS(messages=NS(create=create))))
+    monkeypatch.setattr(media, "fetch_preview", lambda *a, **k: (_ for _ in ()).throw(OSError("offline")))
+    monkeypatch.setattr(ai, "transcript", lambda url, proxy="": "xin chào")
+    row = ai.analyze("777777", {"ai_model": "claude-opus-5-5", "ai_effort": "low"}, log=lambda *_: None)
+    r = reqs[0]
+    assert r["fallbacks"] == "default" and r["betas"] == ["server-side-fallback-2026-07-01"]
+    assert r["output_config"] == {"effort": "low"} and "thinking" not in r and "temperature" not in r
+    text = r["messages"][0]["content"][-1]["text"]
+    assert "xin chào" in text and "#rubik" in text
+    assert row["cost_usd"] == round((1000 * 4 + 500 * 20) / 1e6, 4) and row["has_transcript"] == 1
+    assert ai.analyze("777777", {}, log=lambda *_: None)["result_md"] == "## 🎯 Vì sao"  # saved: no 2nd call
+    assert len(reqs) == 1
+    ai.analyze("777777", {"ai_model": "claude-haiku-5-5"}, force=True, log=lambda *_: None)
+    assert "fallbacks" not in reqs[1]  # Haiku 5.5 has no server-side fallback
+    assert ai._vtt_text("WEBVTT\n\n1\n00:00.000 --> 00:01.000\n<c>xin</c> chào\n\n00:01.000 --> 00:02.000\nxin chào\nbạn") == "xin chào bạn"

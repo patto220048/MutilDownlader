@@ -213,12 +213,38 @@ function setFfmpeg(ok) {
 }
 $("#btnSave").onclick = async () => {
   const r = await call("save_settings", readSettings());
-  S.settings = r.settings; setFfmpeg(r.ffmpeg);
+  S.settings = r.settings; setFfmpeg(r.ffmpeg); tgStateText();
   $("#saved").textContent = "Đã lưu ✓"; setTimeout(() => ($("#saved").textContent = ""), 2000);
 };
 $("#pickDir").onclick = async () => {
   if (!S.native) return toast("Hãy gõ đường dẫn thư mục (chế độ trình duyệt).");
   const p = await call("pick_folder", form.out_dir.value); if (p) form.out_dir.value = p;
+};
+function tgStateText() {
+  const s = S.settings || {};
+  $("#tgState").textContent = s.tg_token && s.tg_chat ? "✓ Đã kết nối Telegram (chat " + s.tg_chat + ")" : "Chưa kết nối.";
+}
+$("#tgSetup").onclick = async () => {
+  const tok = $("#tgToken").value.trim(); if (!tok) return toast("Dán token bot trước");
+  $("#tgState").textContent = "Đang kết nối…";
+  const r = await call("v_tg_setup", tok);
+  if (!r.ok) { $("#tgState").textContent = "✗ " + r.error; return; }
+  S.settings = { ...S.settings, tg_token: tok, tg_chat: r.chat };
+  tgStateText(); toast(`Đã kết nối @${r.bot} với ${r.name || "bạn"} — kiểm tra Telegram`);
+};
+for (const [btn, what] of [["#tgHot", "hot"], ["#tgDigest", "digest"]]) $(btn).onclick = async () => {
+  const r = await call("v_tg_test", what); toast(r.ok ? "Đã gửi — kiểm tra Telegram" : r.error, 5000);
+};
+async function ytStateText() {
+  const r = await call("v_yt_status");
+  if (r.ok) $("#ytState").textContent = `${num(r.videos)} Shorts trong dữ liệu · quota hôm nay ${num(r.quota)}/${num(r.limit)}` +
+    ((S.settings || {}).yt_key ? "" : " · chưa có key");
+}
+$("#ytTest").onclick = async () => {
+  const k = $("#ytKey").value.trim(); if (!k) return toast("Dán API key trước");
+  $("#ytState").textContent = "Đang kiểm tra…";
+  const r = await call("v_yt_test", k);
+  $("#ytState").textContent = r.ok ? `✓ Key dùng được: bảng thịnh hành có ${r.shorts}/${r.total} Shorts. Bấm Lưu.` : "✗ " + r.error;
 };
 $("#btnUpd").onclick = async () => {
   $("#updMsg").textContent = "Đang cập nhật…"; $("#btnUpd").disabled = true;
@@ -233,7 +259,7 @@ async function boot() {
   S.settings = d.settings; S.labels = d.platforms; S.native = d.native_window;
   $("#ver").textContent = "v" + d.version;
   setQuality(d.settings.quality || "best");
-  fillSettings(d.settings); setFfmpeg(d.ffmpeg); $("#warnJs").hidden = d.js_runtime;
+  fillSettings(d.settings); setFfmpeg(d.ffmpeg); tgStateText(); ytStateText(); $("#warnJs").hidden = d.js_runtime;
   applyChanges(d.snapshot);
   poll();
   checkClipboard();
@@ -255,7 +281,7 @@ const TREND = { up: "🚀", down: "📉", flat: "", "": "" };
 
 function filters() {
   return {
-    niche: $("#fNiche").value, by_niche: $("#fScale .on").dataset.v === "1", days: +$("#fDays").value,
+    platform: $("#fPlat .on").dataset.v, niche: $("#fNiche").value, by_niche: $("#fScale .on").dataset.v === "1", days: +$("#fDays").value,
     trend: $("#fTrend").value, min_score: +$("#fScore").value || 0, min_views: +$("#fViews").value || 0,
     sort: $("#fSort").value, q: $("#fQ").value.trim(), not_downloaded: $("#fNotDl").checked,
   };
@@ -308,7 +334,7 @@ function cardHtml(v) {
     <div class="vcover" data-a="detail">${v.cover_url ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}
       <input type="checkbox" class="pick" data-a="pick" ${V.sel.has(v.id) ? "checked" : ""}>
       <button class="star ${v.saved ? "on" : ""}" data-a="star" title="Lưu vào sổ ý tưởng">${v.saved ? "★" : "☆"}</button>
-      ${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}
+      ${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}${v.platform === "youtube" ? `<span class="ytb">▶ YouTube</span>` : ""}
       <span class="score ${scoreCls(sc)}">${Math.round(sc)}</span><span class="trend">${TREND[v.trend] || ""}</span>
       <span class="views">▶ ${num(v.views)}</span><span class="vph">${num(v.velocity)}/giờ</span></div>
     <div class="vbody">
@@ -361,6 +387,8 @@ const reload = () => { clearTimeout(fTimer); fTimer = setTimeout(() => loadList(
 ["#fNiche", "#fDays", "#fTrend", "#fSort", "#fNotDl"].forEach(id => $(id).addEventListener("change", reload));
 ["#fScore", "#fViews", "#fQ"].forEach(id => $(id).addEventListener("input", reload));
 $$("#fScale button").forEach(b => b.onclick = () => { $$("#fScale button").forEach(x => x.classList.toggle("on", x === b)); reload(); });
+const setPlat = v => $$("#fPlat button").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+$$("#fPlat button").forEach(b => b.onclick = () => { setPlat(b.dataset.v); reload(); });
 $("#vMore").onclick = () => loadList(true);
 $("#vAll").onclick = () => {
   const on = V.rows.every(v => V.sel.has(v.id));
@@ -382,6 +410,11 @@ async function hunt() {
   $("#vGo").disabled = false; $("#vGo").textContent = "Săn ngay";
   if (!r.ok) { box.innerHTML = `<span style="color:var(--err)">${esc((r.hint ? r.hint + " " : "") + r.error)}</span>`; return; }
   V.lastHunt = r;
+  if (r.platform === "youtube") {
+    box.innerHTML = `<b>YouTube Shorts “${esc(r.niche)}”: ${r.count} video</b> <span class="muted">· quota hôm nay ${num(r.quota)}/10K</span>`;
+    await loadOverview(); setPlat("youtube"); $("#fNiche").value = r.niche; $("#fDays").value = "0"; loadList(); return;
+  }
+  setPlat("tiktok");
   const watched = (V.ov?.watch || []).some(w => w.niche === r.niche);
   box.innerHTML = `<div class="row"><b class="grow">Ngách “${esc(r.niche)}”: ${r.count} video${r.tags_done.length ? " từ " + r.tags_done.map(t => "#" + esc(t)).join(", ") : ""}</b>
       ${r.tags_done.length ? `<button class="btn ${watched ? "ghost" : "primary"} sm" id="hFollow">${watched ? "★ Đang theo dõi" : "☆ Theo dõi tự động"}</button>` : ""}</div>
@@ -427,19 +460,72 @@ function chartSvg(snaps) {
     <text x="${P}" y="${H - 6}">${hm(t0)}</text><text x="${W - P}" y="${H - 6}" text-anchor="end">${hm(t1)}</text>
     <text x="4" y="14">${num(v1)}</text><text x="4" y="${H - 24}">${num(v0)}</text></svg>`;
 }
+// ---- 🤖 AI analysis (Claude), shown in the popup
+function mdHtml(md) {
+  const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>").replace(/_\((.+?)\)_/g, "<i>($1)</i>");
+  let out = "", list = null;
+  const close = () => { if (list) { out += `</${list}>`; list = null; } };
+  for (const raw of (md || "").split("\n")) {
+    const l = raw.trimEnd();
+    let m;
+    if ((m = l.match(/^#{1,4}\s+(.*)/))) { close(); out += `<h5>${inline(m[1])}</h5>`; }
+    else if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== "ul") { close(); out += "<ul>"; list = "ul"; } out += `<li>${inline(m[1])}</li>`; }
+    else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { close(); out += "<ol>"; list = "ol"; } out += `<li>${inline(m[1])}</li>`; }
+    else if (!l.trim()) close();
+    else { close(); out += `<p>${inline(l)}</p>`; }
+  }
+  close(); return out;
+}
+function aiIdeas(md) {  // the "**idea name**" lines under the 💡 heading
+  const part = (md || "").split(/^##[^\n]*💡[^\n]*$/m)[1] || "";
+  return [...part.matchAll(/\*\*(.+?)\*\*/g)].map(m => m[1].replace(/[:：]$/, "").replace(/^\d+[.)]\s*/, "").replace(/^[“"]|[”"]$/g, "").trim())
+    .filter(t => t.length > 3 && t.length < 90 && !/^(hook|kịch bản|câu kết|cta)/i.test(t)).slice(0, 3);
+}
+async function aiShow(id) {
+  const box = $("#mAi"); if (!box) return;
+  const r = await call("v_ai_get", id);
+  const j = r.job || {};
+  if (j.running) {
+    box.innerHTML = `<span class="muted">⏳ ${esc(j.msg || "Đang phân tích…")}</span>`;
+    clearTimeout(V.aiTimer); V.aiTimer = setTimeout(() => { if (!$("#vModal").hidden && $("#mAi")) aiShow(id); }, 1500); return;
+  }
+  const a = r.saved;
+  const model = r.models[r.model] || r.model;
+  if (!a) {
+    box.innerHTML = (j.error ? `<div style="color:var(--err);margin-bottom:6px">${esc(j.error)}</div>` : "") +
+      `<div class="row"><button class="btn primary sm" data-a="ai">🤖 Phân tích AI</button>
+       <span class="muted grow">Gửi ~6 khung hình + phụ đề + số liệu cho ${esc(model)}. Mỗi lần có tính phí (đổi model trong Cài đặt).</span></div>`;
+    return;
+  }
+  const ideas = aiIdeas(a.result_md);
+  box.innerHTML = `<div class="muted" style="margin-bottom:6px">${esc(a.model)} · ${a.frames} khung hình · ${a.has_transcript ? "có phụ đề" : "không có phụ đề"} ·
+      ${num(a.input_tokens)} token vào / ${num(a.output_tokens)} ra · ≈ $${(a.cost_usd || 0).toFixed(3)} · ${esc((a.created_at || "").slice(0, 10))}
+      <button class="btn ghost sm" data-a="ai2">Phân tích lại</button></div>
+    ${j.error ? `<div style="color:var(--err)">${esc(j.error)}</div>` : ""}
+    <div class="aimd">${mdHtml(a.result_md)}</div>
+    ${ideas.length ? `<div class="row" style="margin-top:6px;flex-wrap:wrap"><span class="muted">Lưu ý tưởng:</span>${ideas.map(t =>
+      `<button class="chip" data-a="aiidea" data-t="${esc(t)}">⭐ ${esc(t)}</button>`).join("")}</div>` : ""}`;
+}
+async function aiRun(id, force) {
+  if (force && !confirm("Phân tích lại sẽ gọi Claude thêm một lần (có tính phí). Tiếp tục?")) return;
+  const r = await call("v_ai_start", id, !!force);
+  if (!r.ok) return toast(r.error || "Không bắt đầu được", 5000);
+  aiShow(id);
+}
+
 async function openDetail(id) {
   const r = await call("v_detail", id); if (!r.ok || !r.video) return toast("Không mở được video");
-  const v = r.video, s = r.score || {}, row = rowOf(id) || {};
+  const v = r.video, s = r.score || {}, row = rowOf(id) || {}, yt = v.platform === "youtube";
   const nr = s.best_niche && s.niche_rank ? `Hạng #${s.niche_rank}/${num(s.niche_size)} trong ngách ${esc(s.best_niche)}` : "";
   const ageH = row.age_h ?? (s.created_ts ? (Date.now() / 1000 - s.created_ts) / 3600 : null);
   $("#vModalBox").innerHTML = `<button class="x" data-a="close">×</button>
     <h3>${esc(v.description || "(không có mô tả)")}</h3>
     <div class="mgrid"><div>
         <div id="mMedia">${v.cover_url ? `<img referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}</div>
-        <button class="btn ghost sm" style="width:100%;margin-top:8px" data-a="play" ${v.platform && v.platform !== "tiktok" ? "hidden" : ""}>▶ Xem video ngay đây</button>
-        <div class="row" style="margin-top:8px"><button class="btn primary sm grow" data-a="dl">Tải video</button><button class="btn ghost sm" data-a="open">Mở TikTok</button></div></div>
+        <button class="btn ghost sm" style="width:100%;margin-top:8px" data-a="play">▶ Xem video ngay đây</button>
+        <div class="row" style="margin-top:8px"><button class="btn primary sm grow" data-a="dl">Tải video</button><button class="btn ghost sm" data-a="open">Mở ${yt ? "YouTube" : "TikTok"}</button></div></div>
       <div>
-        <div class="muted">@${esc(v.handle || "")} · ${num(v.followers)} follower · đăng ${ageText(ageH)}${v.music_title ? " · 🎵 " + esc(v.music_title) : ""}</div>
+        <div class="muted">${yt ? "▶️ YouTube Shorts · " : ""}@${esc(v.handle || "")} · ${num(v.followers)} ${yt ? "người đăng ký" : "follower"} · đăng ${ageText(ageH)}${v.music_title ? " · 🎵 " + esc(v.music_title) : ""}</div>
         <div class="kv">
           <div><b>${s.score ?? "–"}</b><span>Viral Score</span></div><div><b>${s.niche_score ?? "–"}</b><span>Điểm trong ngách</span></div>
           <div><b>${num(s.velocity)}</b><span>View/giờ ${s.measured ? "(đo thật)" : "(trung bình)"}</span></div>
@@ -458,7 +544,8 @@ async function openDetail(id) {
             <option value="idea">💡 Ý tưởng</option><option value="doing">🎬 Đang làm</option><option value="done">✅ Đã đăng</option></select></div>
           <textarea id="miNote" class="input" style="margin-top:6px;min-height:60px" placeholder="Ghi chú: hook, cách quay, điểm muốn học…"></textarea>
           <div class="row end" style="margin-top:6px"><button class="btn primary sm" data-a="iadd">Lưu ý tưởng</button></div></div>
-        <div class="msec"><h4>💬 Bình luận ${s.comments ? "(" + num(s.comments) + ")" : ""}</h4>
+        <div class="msec"><h4>🤖 Phân tích AI <small class="muted">(vì sao viral + 3 ý tưởng)</small></h4><div id="mAi"><span class="muted">Đang xem…</span></div></div>
+        <div class="msec" ${yt ? "hidden" : ""}><h4>💬 Bình luận ${s.comments ? "(" + num(s.comments) + ")" : ""}</h4>
           <div class="row"><button class="btn ghost sm" data-a="cload">Tải bình luận</button>
             <div class="seg" id="cSort"><button data-v="hot" class="on">🔥 Nổi bật</button><button data-v="likes">♥ Nhiều like</button></div></div>
           <div id="mCmts"></div></div>
@@ -469,6 +556,7 @@ async function openDetail(id) {
       `<div class="muted">• ${IDEA_LABEL[i.status]} · <b style="color:var(--text)">${esc(i.title)}</b>${i.note ? " — " + esc(i.note.slice(0, 120)) : ""}</div>`).join("")
     : `<div class="muted">Chưa có ý tưởng nào.</div>`;
   renderIdeas(r.ideas || []);
+  aiShow(id);
   const renderC = () => {
     const by = $("#cSort .on").dataset.v;
     const list = by === "likes" ? [...C.items].sort((a, b) => b.likes - a.likes) : C.items;
@@ -490,6 +578,12 @@ async function openDetail(id) {
     if (a === "close") { $("#vModal").hidden = true; $("#mMedia video")?.pause(); }
     else if (a === "dl") queue([v.url]);
     else if (a === "open") call("open_url", v.url);
+    else if (a === "ai" || a === "ai2") aiRun(id, a === "ai2");
+    else if (a === "aiidea") {
+      const t = e.target.closest("[data-t]").dataset.t;
+      await call("v_idea_add", t, "Từ phân tích AI", id, "idea");
+      const d = await call("v_detail", id); renderIdeas(d.ideas || []); toast("Đã lưu vào sổ ý tưởng");
+    }
     else if (a === "play") {
       const b = e.target.closest("button"); b.disabled = true; b.textContent = "Đang tải bản xem trước…";
       const p = await call("v_preview", id, v.url);

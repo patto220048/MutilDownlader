@@ -191,3 +191,11 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .cmt .tx { user-select: text; white-space: pre-wrap; }
 .mgrid video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 9/16; }
 textarea.input { min-height: 90px; resize: vertical; font-family: inherit; }
+
+/* GĐ 7c */
+.vcover .ytb { position: absolute; right: 8px; bottom: 8px; background: #e62117; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+.aimd { background: var(--bg2, rgba(255,255,255,.03)); border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 10px; padding: 4px 14px 10px; max-height: 460px; overflow: auto; line-height: 1.55; }
+.aimd h5 { margin: 12px 0 4px; font-size: 14px; }
+.aimd p { margin: 4px 0; }
+.aimd ul, .aimd ol { margin: 4px 0 4px 20px; padding: 0; }
+.aimd li { margin: 2px 0; }
