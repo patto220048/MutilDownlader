@@ -163,6 +163,47 @@ class Api:
         self._last_clip = text
         return extract_urls(text)[:50]
 
+    # ---- viral TikTok search
+    def viral_search(self, keyword: str, region: str = "VN", cursor=0, count: int = 30,
+                     mode: str = "auto", challenge_id: str = "") -> dict:
+        from core.errors import DownloadError
+        from engines import tiktok_search
+
+        try:
+            res = tiktok_search.search(keyword, region, cursor, count, mode,
+                                       self._mgr.settings.get("tiktok_cookie", ""), challenge_id)
+            return {"ok": True, **res}
+        except DownloadError as e:
+            return {"ok": False, "error": str(e), "hint": e.user_hint}
+        except Exception as e:  # keep the UI alive
+            return {"ok": False, "error": f"{type(e).__name__}: {e}", "hint": ""}
+
+    def viral_export(self, videos: list) -> str:
+        """Write the shown results to a CSV (Excel-friendly UTF-8 BOM) in the download folder."""
+        import csv
+        import time
+
+        out = Path(self._mgr.settings["out_dir"]).expanduser()
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / f"tiktok_viral_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+        cols = ["url", "author", "desc", "views", "likes", "comments", "shares", "saves", "er_percent",
+                "posted", "duration_s", "tags"]
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f)
+            w.writerow(cols)
+            for v in videos or []:
+                st = v.get("stats") or {}
+                w.writerow([v.get("tiktokUrl"), (v.get("author") or {}).get("uniqueId"), v.get("desc"),
+                            st.get("views"), st.get("likes"), st.get("comments"), st.get("shares"),
+                            st.get("saves"), st.get("engagementRate"),
+                            time.strftime("%Y-%m-%d", time.localtime(v.get("createTime") or 0)),
+                            v.get("duration"), " ".join("#" + t for t in v.get("tags") or [])])
+        return str(path)
+
+    def open_url(self, url: str):
+        if isinstance(url, str) and url.startswith("https://www.tiktok.com/"):
+            webbrowser.open(url)
+
     def quit(self):
         if self._window:
             self._window.destroy()

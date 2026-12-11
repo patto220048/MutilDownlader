@@ -238,3 +238,101 @@ async function boot() {
 }
 window.addEventListener("pywebviewready", boot);
 if (new URLSearchParams(location.search).get("mode") === "browser") boot();
+
+// ---------- viral TikTok ----------
+const V = { all: [], seen: new Set(), sel: new Set(), cursor: 0, hasMore: false, last: null, busy: false };
+const num = n => n >= 1e9 ? (n / 1e9).toFixed(1) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n || 0);
+function ago(ts) {
+  if (!ts) return "";
+  const d = Math.floor((Date.now() / 1000 - ts) / 86400);
+  return d <= 0 ? "hôm nay" : d === 1 ? "hôm qua" : d < 30 ? d + " ngày trước" : d < 365 ? Math.floor(d / 30) + " tháng trước" : Math.floor(d / 365) + " năm trước";
+}
+
+async function viralSearch(more = false) {
+  if (V.busy) return;
+  const kw = $("#vKw").value.trim();
+  if (!kw) return toast("Nhập ngách, #hashtag hoặc @kênh.");
+  if (!more) { V.all = []; V.seen.clear(); V.sel.clear(); V.cursor = 0; V.last = null; renderViral(); }
+  V.busy = true; $("#vGo").disabled = $("#vMore").disabled = true;
+  $("#vMeta").textContent = more ? "Đang tải thêm…" : "Đang tìm…";
+  const r = await call("viral_search", kw, $("#vRegion").value, V.cursor, 30, $("#vMode").value,
+    more && V.last ? (V.last.meta.challengeId || "") : "");
+  V.busy = false; $("#vGo").disabled = $("#vMore").disabled = false;
+  if (!r.ok) { $("#vMeta").textContent = ""; renderViral(); return toast((r.hint ? r.hint + " " : "") + r.error, 6000); }
+  for (const v of r.videos) if (!V.seen.has(v.id)) { V.seen.add(v.id); V.all.push(v); }
+  V.cursor = r.cursor; V.hasMore = r.hasMore; V.last = r;
+  renderViral();
+}
+
+function viralFiltered() {
+  const minV = +$("#vMinViews").value || 0, minL = +$("#vMinLikes").value || 0, days = +$("#vDays").value || 0;
+  const now = Date.now() / 1000;
+  const key = { views: v => v.stats.views, likes: v => v.stats.likes, er: v => v.stats.engagementRate,
+    saves: v => v.stats.saves, shares: v => v.stats.shares, new: v => v.createTime }[$("#vSort").value];
+  return V.all.filter(v => v.stats.views >= minV && v.stats.likes >= minL && (!days || now - v.createTime <= days * 86400))
+    .sort((a, b) => key(b) - key(a));
+}
+
+function renderViral() {
+  const list = viralFiltered();
+  const r = V.last, m = (r && r.meta) || {};
+  let head = "";
+  if (r) {
+    head = r.strategy === "niche_hashtag" ? `#${m.hashtag || ""} · ${num(m.totalVideos)} video · ${num(m.totalViews)} lượt xem`
+      : r.strategy === "user_posts" ? `Kênh ${m.channel || ""} (@${m.uniqueId || ""})` : `Từ khoá “${r.keyword}”`;
+    head += ` — hiện ${list.length}/${V.all.length}`;
+  }
+  $("#vMeta").textContent = head;
+  $("#vEmpty").hidden = V.all.length > 0;
+  for (const id of ["#vAll", "#vCsv"]) $(id).hidden = !V.all.length;
+  $("#vMore").hidden = !V.hasMore;
+  $("#vDl").hidden = !V.sel.size; $("#vDl").textContent = `Tải ${V.sel.size} video đã chọn`;
+  $("#vGrid").innerHTML = list.map(v => {
+    const s = v.stats, hot = s.engagementRate >= 10 || s.views >= 1e6;
+    return `<div class="vcard ${V.sel.has(v.id) ? "sel" : ""}" data-id="${esc(v.id)}">
+      <div class="vcover" data-a="pick">${v.coverUrl ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.coverUrl)}" onerror="this.remove()">` : ""}
+        <input type="checkbox" class="pick" ${V.sel.has(v.id) ? "checked" : ""}>
+        ${hot ? `<span class="hot">VIRAL</span>` : ""}<span class="views">▶ ${num(s.views)}</span></div>
+      <div class="vbody">
+        <div class="vdesc" title="${esc(v.desc)}">${esc(v.desc)}</div>
+        <div class="vauth"><span>@${esc(v.author.uniqueId)}</span><span>${ago(v.createTime)}</span></div>
+        <div class="vstats"><span>♥ <b>${num(s.likes)}</b></span><span>💬 <b>${num(s.comments)}</b></span><span>↗ <b>${num(s.shares)}</b></span>
+          <span>🔖 <b>${num(s.saves)}</b></span><span>ER <b>${s.engagementRate}%</b></span><span>${v.duration ? v.duration + "s" : ""}</span></div>
+        <div class="vacts"><button class="btn primary sm" data-a="dl">Tải</button><button class="btn ghost sm" data-a="open">Mở TikTok</button></div>
+      </div></div>`;
+  }).join("");
+}
+
+$("#vGrid").addEventListener("click", e => {
+  const card = e.target.closest(".vcard"); if (!card) return;
+  const v = V.all.find(x => x.id === card.dataset.id); const a = e.target.closest("[data-a]")?.dataset.a;
+  if (a === "dl") call("add", v.tiktokUrl, false).then(r => { toast(r.added ? "Đã thêm vào hàng đợi" : "Link này đang trong hàng đợi"); kick(); });
+  else if (a === "open") call("open_url", v.tiktokUrl);
+  else if (a === "pick") {
+    V.sel.has(v.id) ? V.sel.delete(v.id) : V.sel.add(v.id);
+    card.classList.toggle("sel", V.sel.has(v.id));  // no full re-render: covers stay loaded
+    card.querySelector(".pick").checked = V.sel.has(v.id);
+    updateSel();
+  }
+});
+function updateSel() { $("#vDl").hidden = !V.sel.size; $("#vDl").textContent = `Tải ${V.sel.size} video đã chọn`; }
+$("#vGo").onclick = () => viralSearch(false);
+$("#vKw").addEventListener("keydown", e => { if (e.key === "Enter") viralSearch(false); });
+$("#vMore").onclick = () => viralSearch(true);
+["#vSort", "#vDays"].forEach(id => $(id).addEventListener("change", renderViral));
+["#vMinViews", "#vMinLikes"].forEach(id => $(id).addEventListener("input", renderViral));
+$("#vAll").onclick = () => {
+  const shown = viralFiltered();
+  const allOn = shown.every(v => V.sel.has(v.id));
+  shown.forEach(v => allOn ? V.sel.delete(v.id) : V.sel.add(v.id));
+  renderViral();
+};
+$("#vDl").onclick = async () => {
+  const urls = V.all.filter(v => V.sel.has(v.id)).map(v => v.tiktokUrl);
+  const r = await call("add", urls.join("\n"), false);
+  toast(`Đã thêm ${r.added} video vào hàng đợi`); V.sel.clear(); renderViral(); kick();
+};
+$("#vCsv").onclick = async () => {
+  const path = await call("viral_export", viralFiltered());
+  toast("Đã lưu " + path, 4000); call("reveal", path);
+};

@@ -42,6 +42,7 @@ DEFAULT_SETTINGS = {
     "prefer_h264": True,          # Douyin: pick H.264 over H.265 at the same size
     "cookie_browser": "",         # "" | chrome | edge | firefox | brave | opera | coccoc
     "douyin_cookie": "",
+    "tiktok_cookie": "",          # only for exact keyword search in the viral tab
     "proxy": "",
     "ffmpeg_path": "",
     "douyin_per_minute": 18,

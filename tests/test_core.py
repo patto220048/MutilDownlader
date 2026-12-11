@@ -165,3 +165,27 @@ def test_gives_up_after_max_blocks(monkeypatch):
     with pytest.raises(Blocked):
         dy._fetch_with_backoff("1", _Ctx())
     assert dy.throttle.streak == dy.MAX_BLOCKS
+
+
+# ---------------- viral TikTok search (offline parts)
+def test_hashtag_candidates_vietnamese():
+    from engines.tiktok_search import hashtag_candidates
+    assert hashtag_candidates("decor phòng trọ")[0] == "decorphongtro"
+    assert hashtag_candidates("#Mẹo Vặt")[0] == "meovat"
+    assert "giadung" in hashtag_candidates("gia dụng thông minh")
+
+
+def test_from_api_normalises_and_er():
+    from engines.tiktok_search import _from_api
+    v = _from_api([{"id": "1", "desc": "hi #a", "createTime": 5,
+                    "stats": {"playCount": 1000, "diggCount": 80, "commentCount": 5, "shareCount": 10, "collectCount": 5},
+                    "author": {"uniqueId": "u"}, "textExtra": [{"hashtagName": "a"}, {"hashtagName": "a"}],
+                    "video": {"cover": "c"}}, {"bad": 1}], "#a")
+    assert len(v) == 1 and v[0]["stats"]["engagementRate"] == 10.0
+    assert v[0]["tags"] == ["a"] and v[0]["tiktokUrl"] == "https://www.tiktok.com/@u/video/1"
+
+
+def test_tiktok_signer_vendored():
+    from vendor.dtk_signing import tiktok_sign
+    q, _ = tiktok_sign.sign([("aid", "1988"), ("browser_version", "5.0 (Windows)")], "UA")
+    assert "browser_version=5.0%20(Windows)" in q and "X-Bogus=" in q

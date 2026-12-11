@@ -11,6 +11,7 @@
   <div class="brand"><span class="logo">↓</span><div><b>MutilDownlader</b><small id="ver"></small></div></div>
   <nav>
     <button class="nav active" data-tab="dl"><span>⤓</span>Tải xuống <em id="badge" hidden></em></button>
+    <button class="nav" data-tab="viral"><span>★</span>Tìm viral TikTok</button>
     <button class="nav" data-tab="hist"><span>☰</span>Lịch sử</button>
     <button class="nav" data-tab="set"><span>⚙</span>Cài đặt</button>
   </nav>
@@ -53,6 +54,46 @@
     <div id="empty" class="empty">Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.</div>
   </section>
 
+  <!-- ======================= TÌM VIRAL TIKTOK ======================= -->
+  <section id="tab-viral" class="tab">
+    <div class="card">
+      <div class="row">
+        <input id="vKw" class="input grow" placeholder="Ngách (vd. decor phòng trọ), #hashtag hoặc @kênh" style="min-width:240px">
+        <select id="vRegion" class="input" style="width:150px">
+          <option value="VN">Việt Nam</option><option value="US">Hoa Kỳ</option><option value="GB">Anh</option>
+          <option value="JP">Nhật Bản</option><option value="KR">Hàn Quốc</option><option value="TH">Thái Lan</option>
+          <option value="ID">Indonesia</option><option value="SG">Singapore</option>
+        </select>
+        <select id="vMode" class="input" style="width:230px">
+          <option value="auto">Tự động: hashtag / @kênh</option>
+          <option value="keyword">Đúng cụm từ (cần cookie TikTok)</option>
+        </select>
+        <button class="btn primary" id="vGo">Tìm</button>
+      </div>
+      <div class="row filters">
+        <label>Sắp xếp<select id="vSort" class="input">
+          <option value="views">Lượt xem</option><option value="likes">Lượt thích</option>
+          <option value="er">Tỷ lệ tương tác (ER%)</option><option value="saves">Lượt lưu</option>
+          <option value="shares">Lượt chia sẻ</option><option value="new">Mới nhất</option>
+        </select></label>
+        <label>Xem tối thiểu<input id="vMinViews" class="input" type="number" min="0" step="10000" value="0"></label>
+        <label>Thích tối thiểu<input id="vMinLikes" class="input" type="number" min="0" step="1000" value="0"></label>
+        <label>Đăng trong<select id="vDays" class="input">
+          <option value="0">Mọi lúc</option><option value="7">7 ngày</option><option value="30">30 ngày</option><option value="90">3 tháng</option>
+        </select></label>
+      </div>
+    </div>
+    <div class="toolbar">
+      <span id="vMeta" class="muted"></span><span class="grow"></span>
+      <button class="btn ghost sm" id="vAll" hidden>Chọn tất cả</button>
+      <button class="btn primary sm" id="vDl" hidden>Tải mục đã chọn</button>
+      <button class="btn ghost sm" id="vCsv" hidden>Xuất CSV</button>
+      <button class="btn ghost sm" id="vMore" hidden>Tải thêm kết quả</button>
+    </div>
+    <div id="vGrid" class="vgrid"></div>
+    <div id="vEmpty" class="empty">Nhập một ngách, #hashtag hoặc @kênh để tìm video đang viral. Kết quả lọc và sắp xếp ngay trên máy.</div>
+  </section>
+
   <!-- ======================= LỊCH SỬ ======================= -->
   <section id="tab-hist" class="tab">
     <div class="toolbar"><input id="histQ" class="input" placeholder="Tìm theo tiêu đề, link, mã…"><span class="grow"></span><span id="histCount" class="muted"></span></div>
@@ -80,6 +121,7 @@
           <option value="">Không dùng</option><option>chrome</option><option>edge</option><option>firefox</option><option>brave</option><option>opera</option><option>vivaldi</option>
         </select></label>
       <label>Cookie Douyin riêng <small>(tuỳ chọn, chuỗi "a=b; c=d")</small><input class="input" name="douyin_cookie"></label>
+      <label>Cookie TikTok <small>(chỉ để "Tìm đúng cụm từ" trong tab Tìm viral; chuỗi cookie khi đã đăng nhập)</small><input class="input" name="tiktok_cookie"></label>
       <label>Proxy <small>(vd. http://127.0.0.1:8080 hoặc socks5://…)</small><input class="input" name="proxy"></label>
 
       <h3>Công cụ</h3>
