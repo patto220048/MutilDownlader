@@ -273,3 +273,66 @@ def test_import_tvv_is_idempotent(vdb, tmp_path):
     assert first["videos"] == 1 and first["snapshots"] == 1 and first["runs"] == 1 and first["watch"] == 2
     assert all(v == 0 for v in again.values())
     assert {r["tag"]: r["niche"] for r in vdb.connect().execute("SELECT * FROM watch")} == {"a": "Ẩm thực", "rubik": "rubik"}
+
+
+# ---------------- săn viral (GĐ 7b)
+def test_trends_local_status_and_global_override(vdb):
+    from viral import scoring, trends
+    con = vdb.connect()
+    now = 1_800_000_000
+    ts = vdb.ts_iso(now - 600)
+    # 4 videos posted today with tag 'newtag' (6 would already be 'boom': that rule comes first)
+    for i in range(4):
+        it = _item(str(100 + i), 1000, now - 3600, tag="newtag")
+        it["author"]["uniqueId"] = f"c{i}"
+        vdb.save_web_item(con, it, "x", "N", ts)
+    for i in range(2):
+        vdb.save_web_item(con, _item(str(200 + i), 1000, now - 3 * 86400, tag="oldtag"), "x", "N", ts)
+    con.commit()
+    scoring.refresh(now)
+    tags = {r["key"]: r for r in trends.compute("tag", now=now)}
+    assert tags["newtag"]["status"] == "new" and tags["newtag"]["recent"] == 4
+    assert tags["newtag"]["daily"][-1] == 4 and len(tags["newtag"]["daily"]) == 7
+    assert tags["oldtag"]["daily"][-4] == 2 and tags["oldtag"]["status"] == "flat"
+    assert "fyp" not in tags  # generic tags are ignored
+    # TikTok-wide counts 2 h apart take over the status: +1000 videos in 2 h on 10 000 = boom
+    con.execute("INSERT INTO item_snapshots VALUES ('tag','newtag',?,10000,NULL,'#newtag')", (vdb.ts_iso(now - 7800),))
+    con.execute("INSERT INTO item_snapshots VALUES ('tag','newtag',?,11000,NULL,'#newtag')", (vdb.ts_iso(now - 600),))
+    con.commit()
+    import time as _t
+    real = _t.time
+    _t.time = lambda: now  # global_growth's window is relative to the clock
+    try:
+        g = {r["key"]: r for r in trends.compute("tag", now=now)}["newtag"]
+    finally:
+        _t.time = real
+    assert g["per_day"] == 12000 and g["status"] == "boom" and g["total"] == 11000
+
+
+def test_ideas_quick_toggle_keeps_noted_ideas_and_exports(vdb, tmp_path):
+    from viral import ideas
+    con = vdb.connect()
+    vdb.save_web_item(con, _item("5", 10, 1_700_000_000, tag="only"), None, None, "2026-12-01T00:00:00Z")
+    con.execute("UPDATE videos SET description='#only #tags' WHERE id='5'")
+    con.commit()
+    assert ideas.toggle_quick("5") is True
+    assert ideas.for_video("5")[0]["title"] == "#only #tags"  # nothing but hashtags: keep them
+    ideas.add("Có ghi chú", "hook 3s", "5")
+    assert ideas.toggle_quick("5") is True  # quick-save removed, the noted idea stays
+    assert [i["title"] for i in ideas.for_video("5")] == ["Có ghi chú"]
+    i = ideas.for_video("5")[0]["id"]
+    ideas.update(i, status="doing", title="Sửa")
+    ideas.update(i, status="bogus")  # ignored
+    assert ideas.for_video("5")[0]["status"] == "doing"
+    md = ideas.export_markdown(tmp_path)
+    text = open(md, encoding="utf-8").read()
+    assert "## 🎬 Đang làm (1)" in text and "### Sửa" in text and "hook 3s" in text
+
+
+def test_comments_need_cookie_and_preview_rejects_bad_id():
+    from core.errors import NeedLogin
+    from viral import media
+    with _pytest.raises(NeedLogin):
+        media.comments("123", cookie="")
+    with _pytest.raises(ValueError):
+        media.fetch_preview("../../etc", "https://x")

@@ -60,7 +60,7 @@ def _cookie_value(cookie: str, key: str) -> str:
     return ""
 
 
-def _call(path: str, params: dict[str, str], cookie: str = "") -> dict:
+def _call(path: str, params: dict[str, str], cookie: str = "", penalize: bool = True) -> dict:
     throttle.acquire(lambda: False, lambda _msg: None)
     signed_query, _ = tiktok_sign.sign(list(params.items()), http.CHROME_UA,
                                        ms_token=_cookie_value(cookie, "msToken"))
@@ -74,7 +74,8 @@ def _call(path: str, params: dict[str, str], cookie: str = "") -> dict:
         headers["Cookie"] = cookie
     r = http.api_get(f"{API}/{path}/?{signed_query}", headers, timeout=20)
     if r.status in (401, 403, 429) or not r.body.strip():
-        throttle.report_blocked()
+        if penalize:  # a refused comment read (bad cookie) must not stall the collector
+            throttle.report_blocked()
         raise Blocked(f"TikTok từ chối ({r.status}, {len(r.body)} byte). Thử lại sau ít phút.")
     try:
         data = json.loads(r.body)

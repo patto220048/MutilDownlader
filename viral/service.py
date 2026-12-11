@@ -79,16 +79,34 @@ def list_videos(f: dict, downloaded: set[str]) -> dict:
                    au.handle, au.nickname, au.followers
             {base} ORDER BY {order} LIMIT ? OFFSET ?""", args + [limit, offset]).fetchall()
     now = time.time()
+    from viral.ideas import saved_video_ids
+    saved = saved_video_ids()
     out = []
     for r in rows:
         d = dict(r)
         d["age_h"] = round((now - d["created_ts"]) / 3600, 1) if d["created_ts"] else None
         d["downloaded"] = d["id"] in downloaded
+        d["saved"] = d["id"] in saved
         d["engagement"] = round(100 * (d["engagement"] or 0), 2)
         d["velocity"] = round(d["velocity"] or 0)
         d["accel"] = round(d["accel"], 2) if d["accel"] is not None else None
         out.append(d)
     return {"total": total, "rows": out}
+
+
+def videos_by_ids(ids: list[str], downloaded: set[str]) -> list[dict]:
+    if not ids:
+        return []
+    con = db.connect()
+    rows = {r["id"]: dict(r) for r in con.execute(
+        f"""SELECT s.*, v.url, v.description, v.cover_url, a.handle FROM scores s JOIN videos v ON v.id=s.id
+            LEFT JOIN authors a ON a.id=v.author_id WHERE s.id IN ({','.join('?' * len(ids))})""", ids)}
+    out = []
+    for i in ids:
+        if i in rows:
+            rows[i]["downloaded"] = i in downloaded
+            out.append(rows[i])
+    return out
 
 
 def overview() -> dict:
@@ -109,6 +127,25 @@ def overview() -> dict:
     }
 
 
+def leaders(top: int = 5, min_size: int = 10, platform: str = "tiktok") -> list[dict]:
+    """🏆 Top videos of every niche by niche score, biggest niches first."""
+    ensure_scores()
+    con = db.connect()
+    out = []
+    for n in con.execute(
+            """SELECT vs.niche, count(DISTINCT vs.video_id) AS size FROM video_sources vs JOIN scores s ON s.id=vs.video_id
+               WHERE s.platform=? AND vs.niche IS NOT NULL AND vs.niche != '' GROUP BY vs.niche
+               HAVING size >= ? ORDER BY size DESC""", (platform, min_size)).fetchall():
+        rows = [dict(r) for r in con.execute(
+            """SELECT s.id, s.score, s.niche_score, s.views, s.velocity, s.trend, s.created_ts, v.url,
+                      v.description, v.cover_url, a.handle
+               FROM scores s JOIN videos v ON v.id=s.id LEFT JOIN authors a ON a.id=v.author_id
+               WHERE s.id IN (SELECT video_id FROM video_sources WHERE niche=?) AND s.platform=?
+               ORDER BY s.niche_score DESC LIMIT ?""", (n["niche"], platform, top))]
+        out.append({"niche": n["niche"], "size": n["size"], "rows": rows})
+    return out
+
+
 def detail(vid: str) -> dict:
     con = db.connect()
     s = con.execute("SELECT * FROM scores WHERE id=?", (vid,)).fetchone()
@@ -123,7 +160,9 @@ def detail(vid: str) -> dict:
         x["t"] = db.iso_ts(x["captured_at"])
     tags = [r[0] for r in con.execute("SELECT tag FROM video_tags WHERE video_id=? ORDER BY tag", (vid,))]
     sources = [dict(r) for r in con.execute("SELECT hashtag, niche FROM video_sources WHERE video_id=?", (vid,))]
-    return {"video": dict(v), "score": dict(s) if s else None, "snaps": snaps, "tags": tags, "sources": sources}
+    from viral.ideas import for_video
+    return {"video": dict(v), "score": dict(s) if s else None, "snaps": snaps, "tags": tags, "sources": sources,
+            "ideas": for_video(vid)}
 
 
 def export_csv(f: dict, downloaded: set[str], out_dir: Path) -> str:

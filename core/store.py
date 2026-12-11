@@ -53,6 +53,7 @@ DEFAULT_SETTINGS = {
     "viral_interval_min": 120,
     "viral_pages": 3,             # pages of ~20 videos per hashtag per pass
     "viral_region": "VN",
+    "viral_trends": True,         # also snapshot sounds/hashtags worth watching (≈45 extra requests)
 }
 
 SCHEMA = """

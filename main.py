@@ -71,7 +71,8 @@ def run_collect() -> int:
             fh.write(line + "\n")
             fh.flush()
             print(line, flush=True)
-        r = collect.run_once({"pages": s.get("viral_pages") or 3, "region": s.get("viral_region") or "VN"}, log)
+        r = collect.run_once({"pages": s.get("viral_pages") or 3, "region": s.get("viral_region") or "VN",
+                              "trends": bool(s.get("viral_trends", True))}, log)
         if not r.get("ok") and r.get("error"):
             log(r["error"])
     return 0 if r.get("ok") else 1

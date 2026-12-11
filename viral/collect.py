@@ -22,7 +22,7 @@ GENERIC = {
     "trending", "trend", "tiktok", "tiktokviral", "viralvideo", "fpy", "capcut", "learnontiktok",
     "vairal", "foryourpage", "explore", "tiktokvietnam", "vietnam", "funny", "tiktoker", "duet",
 }
-DEFAULTS = {"pages": 3, "page_size": 20, "refresh_days": 7, "refresh_limit": 60, "region": "VN"}
+DEFAULTS = {"pages": 3, "page_size": 20, "refresh_days": 7, "refresh_limit": 60, "region": "VN", "trends": True}
 
 
 class RunAborted(Exception):
@@ -118,7 +118,7 @@ def run_once(opts: dict | None = None, log=print) -> dict:
     con.commit()
     tags = [(r["tag"], r["niche"]) for r in con.execute("SELECT tag, niche FROM watch WHERE enabled=1 ORDER BY tag")]
     seen: set[str] = set()
-    errors, refreshed, note = 0, 0, ""
+    errors, refreshed, note, note_tr = 0, 0, "", ""
     breaker = Breaker()
     try:
         for i, (tag, niche) in enumerate(tags):
@@ -150,13 +150,23 @@ def run_once(opts: dict | None = None, log=print) -> dict:
                 errors += 1
                 log(f"refresh {vid}: {e}")
                 breaker.fail(e)
+        # 🎵/#️⃣ trends: snapshot TikTok-wide video counts of the sounds/hashtags worth watching
+        if o.get("trends"):
+            from viral import trends
+            scoring.refresh()
+            _state(running=True, phase="trends", done=0, total=0, msg="âm thanh / hashtag")
+            tracked = trends.track(o["region"], log=log, breaker=breaker)
+            note_tr = f" trend={tracked}"
+        else:
+            note_tr = ""
     except RunAborted as e:
         note = str(e)
+        note_tr = ""
         log(f"Dừng lượt: {e}")
     finally:
         con.execute("UPDATE runs SET finished_at=?, videos_seen=?, errors=?, note=? WHERE id=?",
                     (db.now_iso(), len(seen) + refreshed, errors,
-                     (note + " | " if note else "") + f"hashtag={len(seen)} refresh={refreshed}", run_id))
+                     (note + " | " if note else "") + f"hashtag={len(seen)} refresh={refreshed}" + note_tr, run_id))
         con.commit()
         try:
             scoring.refresh()
@@ -281,7 +291,8 @@ class Scheduler:
                 if forced or (due is not None and time.time() >= due):
                     s = self._settings()
                     self._busy = True
-                    run_once({"pages": s.get("viral_pages") or 3, "region": s.get("viral_region") or "VN"},
+                    run_once({"pages": s.get("viral_pages") or 3, "region": s.get("viral_region") or "VN",
+                              "trends": bool(s.get("viral_trends", True))},
                              log=lambda *_: None)
             except Exception as e:  # never let the thread die
                 _state(running=False, msg="", last_error=f"{type(e).__name__}: {e}")

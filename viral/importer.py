@@ -20,6 +20,8 @@ TABLES = [  # (table, columns) - same layout on both sides
     ("hashtags", "name, hashtag_id, view_count, content_count, updated_at"),
     ("runs", "started_at, finished_at, videos_seen, errors, note"),
     ("downloads", "video_id, path, size_bytes, downloaded_at"),
+    ("item_snapshots", "kind, key, captured_at, content_count, view_count, label"),
+    ("ideas", "video_id, title, note, status, source, created_at, updated_at"),
 ]
 DEFAULT_GUESS = Path(r"F:\tiktok-video-virals\data\tiktok.db")
 
@@ -84,6 +86,8 @@ def import_tvv(path: str | Path, progress=lambda pct, msg: None) -> dict:
         verb = "INSERT OR IGNORE"
         if table == "runs":  # no natural key: skip rows already imported (same started_at)
             existing = {r[0] for r in con.execute("SELECT started_at FROM runs")}
+        if table == "ideas":  # ids are local; dedupe on what the idea is
+            existing_ideas = {tuple(r) for r in con.execute("SELECT video_id, title, created_at FROM ideas")}
         cur = old.execute(f"SELECT {', '.join(use)} FROM {table}")
         marks = ",".join("?" * len(use))
         while True:
@@ -92,6 +96,8 @@ def import_tvv(path: str | Path, progress=lambda pct, msg: None) -> dict:
                 break
             if table == "runs":
                 rows = [r for r in rows if r[0] not in existing]
+            if table == "ideas":
+                rows = [r for r in rows if (r[0], r[1], r[5]) not in existing_ideas]
             con.executemany(f"{verb} INTO {table} ({', '.join(use)}) VALUES ({marks})", rows)
         con.commit()
         counts[table] = con.execute(f"SELECT count(*) FROM {table}").fetchone()[0] - before

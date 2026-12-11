@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS scores (
     niche_rank INTEGER, niche_size INTEGER, velocity REAL, measured INTEGER, engagement REAL,
     outlier REAL, accel REAL, trend TEXT, momentum REAL, views INTEGER, likes INTEGER,
     comments INTEGER, shares INTEGER, saves INTEGER, created_ts REAL, snaps INTEGER);
+CREATE TABLE IF NOT EXISTS item_snapshots (
+    kind TEXT, key TEXT, captured_at TEXT, content_count INTEGER, view_count INTEGER, label TEXT,
+    PRIMARY KEY (kind, key, captured_at));
+CREATE TABLE IF NOT EXISTS ideas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT, title TEXT, note TEXT,
+    status TEXT NOT NULL DEFAULT 'idea', source TEXT, created_at TEXT, updated_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_item_snap ON item_snapshots(kind, key, captured_at);
+CREATE INDEX IF NOT EXISTS idx_ideas_video ON ideas(video_id);
+CREATE INDEX IF NOT EXISTS idx_tags_tag ON video_tags(tag);
 CREATE INDEX IF NOT EXISTS idx_snap_video ON snapshots(video_id, captured_at);
 CREATE INDEX IF NOT EXISTS idx_videos_created ON videos(created_at);
 CREATE INDEX IF NOT EXISTS idx_sources_niche ON video_sources(niche, video_id);

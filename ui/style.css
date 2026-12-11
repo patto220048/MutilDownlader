@@ -150,3 +150,44 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .wrow .input { padding: 4px 8px; }
 .whead { font-weight: 600; margin-top: 10px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent2); }
+.vviews { margin-top: 12px; }
+.ttable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ttable th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.ttable td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ttable tr.tr:hover { background: var(--card); cursor: pointer; }
+.ttable td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: var(--line); white-space: nowrap; }
+.badge.boom { background: #ff3d6e33; color: #ff7a9a; } .badge.new { background: #25f4ee22; color: var(--accent2); }
+.badge.up { background: #3ccf9122; color: var(--ok); } .badge.down { background: #8b93a322; color: var(--muted); }
+.spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 22px; }
+.spark i { width: 6px; background: var(--accent2); opacity: .75; border-radius: 1px; min-height: 1px; }
+.spark i:last-child { background: var(--accent); opacity: 1; }
+.texp td { background: var(--bg); }
+.mini { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; }
+.mini .m { width: 120px; flex: none; cursor: pointer; font-size: 11.5px; }
+.mini .m img, .mini .m .ph { width: 120px; height: 170px; object-fit: cover; border-radius: 8px; background: var(--card); display: block; }
+.mini .m b { color: var(--accent); }
+.lb { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+.lb .card h4 { margin: 0 0 8px; display: flex; justify-content: space-between; }
+.lbrow { display: grid; grid-template-columns: 22px 46px 1fr 52px; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); cursor: pointer; font-size: 12.5px; }
+.lbrow img, .lbrow .ph { width: 46px; height: 62px; object-fit: cover; border-radius: 6px; background: var(--bg); }
+.lbrow .d { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: start; }
+.kcol { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; min-height: 120px; }
+.kcol h4 { margin: 2px 4px 10px; font-size: 13px; }
+.icard { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px; margin-bottom: 8px; display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.icard img { width: 48px; height: 66px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+.icard .t { font-weight: 600; font-size: 13px; user-select: text; }
+.icard .no { font-size: 12px; color: var(--muted); white-space: pre-wrap; margin-top: 3px; max-height: 80px; overflow: hidden; user-select: text; }
+.icard .acts { grid-column: 1 / -1; display: flex; gap: 4px; justify-content: flex-end; }
+.icard .acts button { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--text); cursor: pointer; padding: 1px 7px; font-size: 12px; }
+.vcover .star { position: absolute; left: 34px; top: 6px; background: none; border: 0; font-size: 17px; cursor: pointer; color: #fff; text-shadow: 0 1px 3px #000; }
+.vcover .star.on { color: #ffcc33; }
+.msec { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.msec h4 { margin: 0 0 8px; font-size: 13px; }
+.cmt { display: grid; grid-template-columns: 30px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.cmt img { width: 30px; height: 30px; border-radius: 50%; background: var(--bg); }
+.cmt .who { color: var(--muted); font-size: 11.5px; }
+.cmt .tx { user-select: text; white-space: pre-wrap; }
+.mgrid video { width: 100%; border-radius: 10px; background: #000; aspect-ratio: 9/16; }
+textarea.input { min-height: 90px; resize: vertical; font-family: inherit; }

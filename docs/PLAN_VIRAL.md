@@ -1,6 +1,6 @@
 # Kế hoạch GĐ 7: đưa "Săn video viral" (F:\tiktok-video-virals) vào MutilDownlader
 
-Ngày lập: 2026-12-11 · Trạng thái: **7a xong (2026-12-11)**, 7b–7c chưa làm
+Ngày lập: 2026-12-11 · Trạng thái: **7a, 7b xong (2026-12-11)**, 7c chưa làm
 
 > Khác kế hoạch ở 7a: dữ liệu viral nằm ở file riêng `viral.db` (cạnh `data.db`, tên bảng giữ như TVV) thay vì bảng tiền tố `v_` trong `data.db`, để bộ thu thập (kể cả tiến trình `--collect` từ Task Scheduler) ghi nhiều không khoá hàng đợi tải. Danh sách video lấy từ cache `scores` bằng SQL (LIMIT/OFFSET), không giữ cả bảng trong RAM.
 
@@ -179,6 +179,8 @@ Khi 7a chạy ổn, **bạn** quyết định tắt task cũ `TikTokViralCollect
   3. nếu vẫn không được, dùng cookie TikTok trong Cài đặt
 
   Mỗi lần lấy 20 bình luận, có nút "Xem thêm", sắp xếp Nổi bật / Nhiều like. Không lưu vào DB.
+
+> **7b đã làm (2026-12-11):** xu hướng khớp bản gốc (âm thanh 156/156 cùng trạng thái và thứ tự top 20; hashtag 2.202/2.210, lệch do bản gốc tách hashtag có dấu cách thành nhiều từ). Bình luận: phương án 1 (cookie khách `ttwid`) vẫn 403, phương án 2 (yt-dlp) trả 0 bình luận → dùng phương án 3 (cookie TikTok trong Cài đặt), chưa thử với cookie thật. Lỗi 403 khi đọc bình luận không làm bộ thu thập phải chờ.
 
 ## 5. GĐ 7c — Tuỳ chọn (bật trong Cài đặt, tắt sẵn)
 

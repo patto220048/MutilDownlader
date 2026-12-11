@@ -28,6 +28,10 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 - **Viral Score 0–100** (công thức giữ nguyên từ tiktok-video-virals): tốc độ tăng view/giờ 35%, view so với follower 25%, tương tác 15%, độ mới 10%, gia tốc 15%. Có thang **Toàn bộ** và **Theo ngách**; 🚀 tăng tốc / 📉 hạ nhiệt cần ít nhất 3 lần chụp số liệu.
 - **Theo dõi tự động:** bấm "☆ Theo dõi tự động" sau khi săn. Bật thu thập trong Cài đặt → Săn viral (mặc định mỗi 120 phút khi app mở). Muốn thu thập cả khi tắt app: bấm "Bật" để tạo task Windows chạy `MutilDownlader.exe --collect` (log ở `%LOCALAPPDATA%\MutilDownlader\viral.log`).
 - **Nhập dữ liệu cũ:** Cài đặt → Săn viral → "Nhập dữ liệu…" (hoặc `MutilDownlader --import-tvv F:\tiktok-video-virals\data\tiktok.db`). File cũ chỉ được đọc; nhập lại nhiều lần không bị trùng.
+- **🎵 Âm thanh / # Hashtag sắp trend:** xếp theo số video mới mỗi ngày (7 ngày) và, khi có 2 lượt thu thập cách nhau ≥1,5 giờ, theo số video toàn TikTok tăng/ngày: 🔥 Bùng nổ, 🆕 Mới xuất hiện, 📈 Đang lên, 📉 Hạ nhiệt. Bấm một dòng để xem video tiêu biểu.
+- **🏆 Top theo ngách:** top 5 mỗi ngách (≥10 video) theo điểm trong ngách.
+- **⭐ Sổ ý tưởng:** ☆ trên thẻ để lưu nhanh, hoặc lưu kèm ghi chú trong popup; bảng 💡 Ý tưởng → 🎬 Đang làm → ✅ Đã đăng, xuất Markdown.
+- **Popup video:** "▶ Xem video ngay đây" tải bản xem trước H.264 vào bộ nhớ tạm (giữ 40 video, không tính là đã tải). Bình luận cần cookie TikTok đã đăng nhập (Cài đặt), vì TikTok từ chối khách.
 - Không cần Docker/dtk: app tự ký request TikTok. Dữ liệu nằm ở `%LOCALAPPDATA%\MutilDownlader\viral.db`.
 
 ## Chống bị chặn khi tải nhiều Douyin

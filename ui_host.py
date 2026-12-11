@@ -263,6 +263,60 @@ class Api:
         r = self._window.create_file_dialog(webview.OPEN_DIALOG, file_types=("SQLite (*.db)",))
         return r[0] if r else ""
 
+    def v_trends(self, kind: str = "sound", niche: str = "") -> dict:
+        from viral import service, trends
+        def go():
+            service.ensure_scores()
+            rows = trends.compute("sound" if kind == "sound" else "tag", niche=niche or "")
+            return {"rows": rows[:150], "total": len(rows)}
+        return self._viral_call(go)
+
+    def v_trend_videos(self, ids: list) -> dict:
+        from viral import service
+        return self._viral_call(lambda: {"rows": service.videos_by_ids(list(ids or []), self._downloaded())})
+
+    def v_leaders(self) -> dict:
+        from viral import service
+        return self._viral_call(lambda: {"niches": service.leaders()})
+
+    # ideas
+    def v_ideas(self, q: str = "") -> dict:
+        from viral import ideas
+        return self._viral_call(lambda: {"rows": ideas.all_ideas(q or "")})
+
+    def v_idea_add(self, title: str, note: str = "", video_id: str = "", status: str = "idea") -> dict:
+        from viral import ideas
+        return self._viral_call(lambda: {"id": ideas.add(title, note, video_id or None,
+                                                         "video" if video_id else "manual", status)})
+
+    def v_idea_update(self, idea_id, fields: dict) -> dict:
+        from viral import ideas
+        return self._viral_call(lambda: ideas.update(int(idea_id), **(fields or {})) or {})
+
+    def v_idea_delete(self, idea_id) -> dict:
+        from viral import ideas
+        return self._viral_call(lambda: ideas.delete(int(idea_id)) or {})
+
+    def v_idea_toggle(self, video_id: str) -> dict:
+        from viral import ideas
+        return self._viral_call(lambda: {"saved": ideas.toggle_quick(str(video_id))})
+
+    def v_ideas_export(self) -> str:
+        from viral import ideas
+        return ideas.export_markdown(Path(self._mgr.settings["out_dir"]).expanduser())
+
+    # popup media
+    def v_preview(self, video_id: str, url: str) -> dict:
+        from viral import media
+        return self._viral_call(lambda: {"src": media.preview_url(
+            media.fetch_preview(str(video_id), url, self._mgr.settings.get("proxy", "")))})
+
+    def v_comments(self, video_id: str, cursor=0) -> dict:
+        from viral import media
+        s = self._mgr.settings
+        return self._viral_call(lambda: media.comments(str(video_id), int(cursor or 0),
+                                                       s.get("tiktok_cookie", ""), s.get("viral_region") or "VN"))
+
     def v_task(self, enable: bool) -> dict:
         from viral import service
         return service.task_set(bool(enable), int(self._mgr.settings.get("viral_interval_min") or 120))

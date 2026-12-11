@@ -307,6 +307,7 @@ function cardHtml(v) {
   return `<div class="vcard ${V.sel.has(v.id) ? "sel" : ""}" data-id="${esc(v.id)}">
     <div class="vcover" data-a="detail">${v.cover_url ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}
       <input type="checkbox" class="pick" data-a="pick" ${V.sel.has(v.id) ? "checked" : ""}>
+      <button class="star ${v.saved ? "on" : ""}" data-a="star" title="Lưu vào sổ ý tưởng">${v.saved ? "★" : "☆"}</button>
       ${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}
       <span class="score ${scoreCls(sc)}">${Math.round(sc)}</span><span class="trend">${TREND[v.trend] || ""}</span>
       <span class="views">▶ ${num(v.views)}</span><span class="vph">${num(v.velocity)}/giờ</span></div>
@@ -343,6 +344,13 @@ $("#vGrid").addEventListener("click", e => {
     e.stopPropagation();
     V.sel.has(v.id) ? V.sel.delete(v.id) : V.sel.add(v.id);
     card.classList.toggle("sel", V.sel.has(v.id)); card.querySelector(".pick").checked = V.sel.has(v.id); updateSel();
+  } else if (a === "star") {
+    e.stopPropagation();
+    call("v_idea_toggle", v.id).then(r => {
+      v.saved = r.saved; const b = card.querySelector(".star");
+      b.classList.toggle("on", r.saved); b.textContent = r.saved ? "★" : "☆";
+      toast(r.saved ? "Đã lưu vào sổ ý tưởng" : "Đã bỏ lưu");
+    });
   } else if (a === "dl") queue([v.url]);
   else if (a === "open") call("open_url", v.url);
   else if (a === "detail") openDetail(v.id);
@@ -423,12 +431,15 @@ async function openDetail(id) {
   const r = await call("v_detail", id); if (!r.ok || !r.video) return toast("Không mở được video");
   const v = r.video, s = r.score || {}, row = rowOf(id) || {};
   const nr = s.best_niche && s.niche_rank ? `Hạng #${s.niche_rank}/${num(s.niche_size)} trong ngách ${esc(s.best_niche)}` : "";
+  const ageH = row.age_h ?? (s.created_ts ? (Date.now() / 1000 - s.created_ts) / 3600 : null);
   $("#vModalBox").innerHTML = `<button class="x" data-a="close">×</button>
     <h3>${esc(v.description || "(không có mô tả)")}</h3>
-    <div class="mgrid"><div>${v.cover_url ? `<img referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}
+    <div class="mgrid"><div>
+        <div id="mMedia">${v.cover_url ? `<img referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}</div>
+        <button class="btn ghost sm" style="width:100%;margin-top:8px" data-a="play" ${v.platform && v.platform !== "tiktok" ? "hidden" : ""}>▶ Xem video ngay đây</button>
         <div class="row" style="margin-top:8px"><button class="btn primary sm grow" data-a="dl">Tải video</button><button class="btn ghost sm" data-a="open">Mở TikTok</button></div></div>
       <div>
-        <div class="muted">@${esc(v.handle || "")} · ${num(v.followers)} follower · đăng ${ageText(row.age_h ?? (s.created_ts ? (Date.now() / 1000 - s.created_ts) / 3600 : null))}${v.music_title ? " · 🎵 " + esc(v.music_title) : ""}</div>
+        <div class="muted">@${esc(v.handle || "")} · ${num(v.followers)} follower · đăng ${ageText(ageH)}${v.music_title ? " · 🎵 " + esc(v.music_title) : ""}</div>
         <div class="kv">
           <div><b>${s.score ?? "–"}</b><span>Viral Score</span></div><div><b>${s.niche_score ?? "–"}</b><span>Điểm trong ngách</span></div>
           <div><b>${num(s.velocity)}</b><span>View/giờ ${s.measured ? "(đo thật)" : "(trung bình)"}</span></div>
@@ -442,17 +453,62 @@ async function openDetail(id) {
         ${chartSvg(r.snaps)}
         <div class="chips" style="margin-top:10px">${r.tags.slice(0, 30).map(t => `<span class="chip">#${esc(t)}</span>`).join("")}</div>
         <div class="muted" style="margin-top:8px">Nguồn: ${r.sources.map(x => "#" + esc(x.hashtag) + (x.niche ? " → " + esc(x.niche) : "")).join(", ") || "–"}</div>
+        <div class="msec"><h4>⭐ Ý tưởng từ video này</h4><div id="mIdeas"></div>
+          <div class="row" style="margin-top:6px"><input id="miTitle" class="input grow" placeholder="Tên ý tưởng"><select id="miStatus" class="input" style="width:130px">
+            <option value="idea">💡 Ý tưởng</option><option value="doing">🎬 Đang làm</option><option value="done">✅ Đã đăng</option></select></div>
+          <textarea id="miNote" class="input" style="margin-top:6px;min-height:60px" placeholder="Ghi chú: hook, cách quay, điểm muốn học…"></textarea>
+          <div class="row end" style="margin-top:6px"><button class="btn primary sm" data-a="iadd">Lưu ý tưởng</button></div></div>
+        <div class="msec"><h4>💬 Bình luận ${s.comments ? "(" + num(s.comments) + ")" : ""}</h4>
+          <div class="row"><button class="btn ghost sm" data-a="cload">Tải bình luận</button>
+            <div class="seg" id="cSort"><button data-v="hot" class="on">🔥 Nổi bật</button><button data-v="likes">♥ Nhiều like</button></div></div>
+          <div id="mCmts"></div></div>
       </div></div>`;
   $("#vModal").hidden = false;
-  $("#vModalBox").onclick = e => {
+  const C = { items: [], cursor: 0, more: false };
+  const renderIdeas = list => $("#mIdeas").innerHTML = list.length ? list.map(i =>
+      `<div class="muted">• ${IDEA_LABEL[i.status]} · <b style="color:var(--text)">${esc(i.title)}</b>${i.note ? " — " + esc(i.note.slice(0, 120)) : ""}</div>`).join("")
+    : `<div class="muted">Chưa có ý tưởng nào.</div>`;
+  renderIdeas(r.ideas || []);
+  const renderC = () => {
+    const by = $("#cSort .on").dataset.v;
+    const list = by === "likes" ? [...C.items].sort((a, b) => b.likes - a.likes) : C.items;
+    $("#mCmts").innerHTML = list.map(c => `<div class="cmt">${c.avatar ? `<img referrerpolicy="no-referrer" src="${esc(c.avatar)}" onerror="this.remove()">` : "<span></span>"}
+      <div><div class="who">${esc(c.author)} @${esc(c.handle)} · ♥ ${num(c.likes)}${c.replies ? " · " + c.replies + " trả lời" : ""}${c.pinned ? " · 📌 ghim" : ""}${c.author_liked ? " · ❤️ chủ kênh thích" : ""}</div>
+      <div class="tx">${esc(c.text)}</div></div></div>`).join("") +
+      (C.more ? `<div class="row" style="justify-content:center;margin-top:6px"><button class="btn ghost sm" data-a="cmore">Xem thêm</button></div>` : "");
+  };
+  const loadC = async () => {
+    $("#mCmts").insertAdjacentHTML("beforeend", `<div class="muted" id="cWait">Đang tải…</div>`);
+    const c = await call("v_comments", id, C.cursor);
+    $("#cWait")?.remove();
+    if (!c.ok) { $("#mCmts").innerHTML = `<div class="muted">${esc(c.error)} <button class="btn ghost sm" data-a="open">Xem bình luận trên TikTok</button></div>`; return; }
+    C.items = C.items.concat(c.items); C.cursor = c.cursor; C.more = c.cursor != null; renderC();
+  };
+  $$("#cSort button").forEach(b => b.onclick = () => { $$("#cSort button").forEach(x => x.classList.toggle("on", x === b)); renderC(); });
+  $("#vModalBox").onclick = async e => {
     const a = e.target.closest("[data-a]")?.dataset.a;
-    if (a === "close") $("#vModal").hidden = true;
+    if (a === "close") { $("#vModal").hidden = true; $("#mMedia video")?.pause(); }
     else if (a === "dl") queue([v.url]);
     else if (a === "open") call("open_url", v.url);
+    else if (a === "play") {
+      const b = e.target.closest("button"); b.disabled = true; b.textContent = "Đang tải bản xem trước…";
+      const p = await call("v_preview", id, v.url);
+      if (!p.ok) { b.disabled = false; b.textContent = "▶ Xem video ngay đây"; return toast(p.error, 5000); }
+      $("#mMedia").innerHTML = `<video controls autoplay playsinline src="${esc(p.src)}"></video>`; b.hidden = true;
+    } else if (a === "iadd") {
+      const t = $("#miTitle").value.trim(); if (!t) return toast("Nhập tên ý tưởng");
+      await call("v_idea_add", t, $("#miNote").value, id, $("#miStatus").value);
+      $("#miTitle").value = $("#miNote").value = "";
+      const d = await call("v_detail", id); renderIdeas(d.ideas || []);
+      const rw = rowOf(id); if (rw) { rw.saved = true; }
+      toast("Đã lưu ý tưởng");
+    } else if (a === "cload") { e.target.closest("button").hidden = true; C.items = []; C.cursor = 0; loadC(); }
+    else if (a === "cmore") { e.target.closest(".row").remove(); loadC(); }
   };
 }
-$$(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.hidden = true; }));
-document.addEventListener("keydown", e => { if (e.key === "Escape") $$(".modal").forEach(m => (m.hidden = true)); });
+const IDEA_LABEL = { idea: "💡 Ý tưởng", doing: "🎬 Đang làm", done: "✅ Đã đăng" };
+$$(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) { m.hidden = true; $("#mMedia video")?.pause(); } }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") { $$(".modal").forEach(m => (m.hidden = true)); $("#mMedia video")?.pause(); } });
 
 // ---- watch manager
 async function openWatch() {
@@ -525,3 +581,122 @@ $("#taskBtn").onclick = async () => {
   const r = await call("v_task", on); toast(r.ok ? (on ? "Đã tạo task Windows" : "Đã xoá task Windows") : "Lỗi: " + r.error, 4000);
   refreshViralSettings();
 };
+
+// ---- sub views: trends, leaderboard, ideas
+const TSTATUS = { boom: "🔥 Bùng nổ", new: "🆕 Mới xuất hiện", up: "📈 Đang lên", flat: "➡ Ổn định", down: "📉 Hạ nhiệt" };
+V.view = "video";
+$$("#vView button").forEach(b => b.onclick = () => {
+  $$("#vView button").forEach(x => x.classList.toggle("on", x === b));
+  V.view = b.dataset.v;
+  $("#vpVideo").hidden = V.view !== "video"; $("#vpOther").hidden = V.view === "video";
+  renderView();
+});
+function renderView() {
+  if (V.view === "sound" || V.view === "tag") return renderTrends(V.view);
+  if (V.view === "rank") return renderLeaders();
+  if (V.view === "ideas") return renderIdeas();
+}
+const thumb = (url, cls = "ph") => url ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(url)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls}'}))">` : `<div class="${cls}"></div>`;
+const spark = d => { const m = Math.max(1, ...d); return `<span class="spark" title="Video mới mỗi ngày (7 ngày, cũ → mới): ${d.join(", ")}">${d.map(x => `<i style="height:${Math.max(1, Math.round(22 * x / m))}px"></i>`).join("")}</span>`; };
+
+async function renderTrends(kind) {
+  const box = $("#vpOther");
+  const niche = V.trendNiche || "";
+  box.innerHTML = `<div class="card" style="margin-top:12px"><div class="row">
+      <b class="grow">${kind === "sound" ? "🎵 Âm thanh" : "# Hashtag"} sắp trend</b>
+      <label class="muted">Trong ngách <select id="tNiche" class="input" style="width:200px;display:inline-block">
+        <option value="">Tất cả ngách</option>${(V.ov?.niches || []).map(n => `<option ${n.niche === niche ? "selected" : ""} value="${esc(n.niche)}">${esc(n.niche)}</option>`).join("")}</select></label></div>
+    <div class="muted" style="margin-top:6px">Xếp theo tốc độ được dùng: số video mới mỗi ngày trong dữ liệu đã thu thập (7 ngày), và khi có thì theo số video toàn TikTok tăng/ngày (cần 2 lượt thu thập cách nhau ≥1,5 giờ). Bấm một dòng để xem video tiêu biểu.</div>
+    <div id="tBody" class="muted" style="margin-top:10px">Đang tính…</div></div>`;
+  $("#tNiche").onchange = e => { V.trendNiche = e.target.value; renderTrends(kind); };
+  const r = await call("v_trends", kind, niche);
+  if (!r.ok) return ($("#tBody").textContent = r.error);
+  if (!r.rows.length) return ($("#tBody").textContent = "Chưa đủ dữ liệu trong 7 ngày gần đây.");
+  $("#tBody").outerHTML = `<table class="ttable"><thead><tr><th>${kind === "sound" ? "Âm thanh" : "Hashtag"}</th><th>Trạng thái</th>
+      <th class="n">Hôm nay</th><th>7 ngày</th><th class="n">Toàn TikTok</th><th class="n">+video/ngày</th><th class="n">%/ngày</th>
+      <th class="n">Video · kênh</th><th class="n">View/giờ</th></tr></thead><tbody>${r.rows.map((t, i) => `
+      <tr class="tr" data-i="${i}"><td><b>${esc(t.label)}</b></td><td><span class="badge ${t.status}">${TSTATUS[t.status]}</span></td>
+      <td class="n">${t.recent}</td><td>${spark(t.daily)}</td><td class="n">${t.total != null ? num(t.total) : "–"}</td>
+      <td class="n">${t.per_day != null ? (t.per_day > 0 ? "+" : "") + num(t.per_day) : "–"}</td><td class="n">${t.pct_day != null ? t.pct_day + "%" : "–"}</td>
+      <td class="n">${t.videos} · ${t.creators}</td><td class="n">${num(t.vph)}</td></tr>`).join("")}</tbody></table>
+    <div class="muted" style="margin-top:6px">Hiện ${r.rows.length}/${r.total}.</div>`;
+  $$("#vpOther tr.tr").forEach(tr => tr.onclick = async () => {
+    const nx = tr.nextElementSibling;
+    if (nx && nx.classList.contains("texp")) return nx.remove();
+    const t = r.rows[+tr.dataset.i];
+    const vids = await call("v_trend_videos", t.top_ids);
+    tr.insertAdjacentHTML("afterend", `<tr class="texp"><td colspan="9"><div class="row"><span class="muted grow">Video tiêu biểu dùng ${esc(t.label)}</span>
+      <button class="btn ghost sm" data-u="${esc(t.url)}">Mở trên TikTok</button></div>
+      <div class="mini">${(vids.rows || []).map(v => `<div class="m" data-id="${esc(v.id)}">${thumb(v.cover_url)}<b>${Math.round(v.score)}</b> · ▶ ${num(v.views)}<br>@${esc(v.handle || "")}</div>`).join("")}</div></td></tr>`);
+    const ex = tr.nextElementSibling;
+    ex.querySelector("[data-u]").onclick = e => { e.stopPropagation(); call("open_url", e.target.dataset.u); };
+    ex.querySelectorAll(".m").forEach(m => m.onclick = () => openDetail(m.dataset.id));
+  });
+}
+
+async function renderLeaders() {
+  const box = $("#vpOther");
+  box.innerHTML = `<div class="muted" style="margin:12px 0">Mỗi video chỉ so với video cùng ngách (điểm trong ngách), nên ngách nhỏ không bị ngách lớn lấn át. Ngách cần ≥ 10 video.</div><div class="lb" id="lb">Đang tính…</div>`;
+  const r = await call("v_leaders");
+  if (!r.ok) return ($("#lb").textContent = r.error);
+  $("#lb").innerHTML = r.niches.map(n => `<div class="card"><h4><span>${esc(n.niche)}</span><span class="muted">${num(n.size)} video</span></h4>
+    ${n.rows.map((v, i) => `<div class="lbrow" data-id="${esc(v.id)}"><b>#${i + 1}</b>${thumb(v.cover_url)}
+      <div><div class="d">${esc(v.description || "")}</div><div class="muted">@${esc(v.handle || "")} · ▶ ${num(v.views)} · ${num(v.velocity)}/giờ ${TREND[v.trend] || ""}</div></div>
+      <span class="score ${scoreCls(v.niche_score)}" style="position:static">${Math.round(v.niche_score)}</span></div>`).join("")}</div>`).join("")
+    || `<div class="muted">Chưa có ngách nào đủ 10 video.</div>`;
+  $$("#lb .lbrow").forEach(x => x.onclick = () => openDetail(x.dataset.id));
+}
+
+async function renderIdeas() {
+  const box = $("#vpOther");
+  if (!$("#iQ")) box.innerHTML = `<div class="row" style="margin:12px 0"><input id="iQ" class="input grow" placeholder="Tìm trong sổ ý tưởng">
+      <button class="btn primary sm" id="iNew">➕ Ý tưởng mới</button><button class="btn ghost sm" id="iMd">⬇ Xuất Markdown</button></div>
+    <div class="kanban" id="kb"></div>`;
+  const r = await call("v_ideas", $("#iQ").value.trim());
+  if (!r.ok) return toast(r.error);
+  const cols = ["idea", "doing", "done"];
+  $("#kb").innerHTML = cols.map((st, ci) => {
+    const items = r.rows.filter(i => i.status === st);
+    return `<div class="kcol"><h4>${IDEA_LABEL[st]} (${items.length})</h4>${items.map(i => `
+      <div class="icard" data-id="${i.id}">${i.video_id ? `<span data-a="vid" data-v="${esc(i.video_id)}">${thumb(i.cover_url)}</span>` : "<span></span>"}
+        <div><div class="t">${esc(i.title)}</div>${i.handle ? `<div class="muted">@${esc(i.handle)}</div>` : ""}<div class="no">${esc(i.note || "")}</div></div>
+        <div class="acts">${ci > 0 ? `<button data-a="left" title="Lùi trạng thái">◀</button>` : ""}${ci < 2 ? `<button data-a="right" title="Chuyển tiếp">▶</button>` : ""}
+          <button data-a="edit">✏️ Sửa</button></div></div>`).join("") || `<div class="muted">Trống</div>`}</div>`;
+  }).join("");
+  const byId = id => r.rows.find(i => i.id == id);
+  $("#kb").onclick = async e => {
+    const a = e.target.closest("[data-a]")?.dataset.a; const c = e.target.closest(".icard"); if (!a || !c) return;
+    const it = byId(c.dataset.id);
+    if (a === "vid") return openDetail(e.target.closest("[data-a]").dataset.v);
+    if (a === "left" || a === "right") {
+      const k = cols.indexOf(it.status) + (a === "right" ? 1 : -1);
+      await call("v_idea_update", it.id, { status: cols[k] }); renderIdeas();
+    }
+    if (a === "edit") editIdea(it);
+  };
+  $("#iQ").oninput = () => { clearTimeout(V.iqT); V.iqT = setTimeout(renderIdeas, 250); };
+  $("#iNew").onclick = () => editIdea(null);
+  $("#iMd").onclick = async () => { const p = await call("v_ideas_export"); toast("Đã lưu " + p, 4000); call("reveal", p); };
+}
+
+function editIdea(it) {
+  $("#iModalBox").innerHTML = `<button class="x" data-a="close">×</button><h3>${it ? "Sửa ý tưởng" : "Ý tưởng mới"}</h3>
+    <label class="muted">Tên<input id="ieT" class="input" value="${esc(it?.title || "")}"></label>
+    <label class="muted" style="display:block;margin-top:8px">Trạng thái<select id="ieS" class="input">
+      ${Object.entries(IDEA_LABEL).map(([k, l]) => `<option value="${k}" ${it?.status === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="muted" style="display:block;margin-top:8px">Ghi chú<textarea id="ieN" class="input" style="min-height:140px">${esc(it?.note || "")}</textarea></label>
+    <div class="row end">${it ? `<button class="btn ghost sm" data-a="del" style="margin-right:auto;color:var(--err)">Xoá</button>` : ""}
+      <button class="btn ghost sm" data-a="close">Huỷ</button><button class="btn primary sm" data-a="save">Lưu</button></div>`;
+  $("#iModal").hidden = false; $("#ieT").focus();
+  $("#iModalBox").onclick = async e => {
+    const a = e.target.closest("[data-a]")?.dataset.a;
+    if (a === "close") $("#iModal").hidden = true;
+    if (a === "del" && confirm("Xoá ý tưởng này?")) { await call("v_idea_delete", it.id); $("#iModal").hidden = true; renderIdeas(); }
+    if (a === "save") {
+      const f = { title: $("#ieT").value.trim(), note: $("#ieN").value, status: $("#ieS").value };
+      if (!f.title) return toast("Nhập tên ý tưởng");
+      if (it) await call("v_idea_update", it.id, f); else await call("v_idea_add", f.title, f.note, "", f.status);
+      $("#iModal").hidden = true; renderIdeas();
+    }
+  };
+}

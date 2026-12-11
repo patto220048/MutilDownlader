@@ -72,6 +72,12 @@
       </div>
     </div>
 
+    <div class="row vviews"><div class="seg" id="vView">
+      <button data-v="video" class="on">🔥 Video</button><button data-v="sound">🎵 Âm thanh sắp trend</button>
+      <button data-v="tag"># Hashtag sắp trend</button><button data-v="rank">🏆 Top theo ngách</button>
+      <button data-v="ideas">⭐ Ý tưởng</button></div></div>
+
+    <div id="vpVideo">
     <div id="vHuntBox" class="card vhunt" hidden></div>
 
     <div class="card vfilters">
@@ -104,12 +110,16 @@
       Chưa có dữ liệu. Gõ một ngách ở trên rồi bấm <b>Săn ngay</b>, hoặc
       <button class="btn ghost sm" id="vImportEmpty">Nhập dữ liệu từ tiktok-video-virals</button>
     </div>
+    </div>
+    <div id="vpOther" hidden></div>
   </section>
 
   <!-- popup chi tiết video -->
   <div id="vModal" class="modal" hidden><div class="mbox" id="vModalBox"></div></div>
   <!-- popup theo dõi tự động -->
   <div id="wModal" class="modal" hidden><div class="mbox" id="wModalBox"></div></div>
+  <!-- popup sửa ý tưởng -->
+  <div id="iModal" class="modal" hidden><div class="mbox" id="iModalBox" style="width:min(560px,100%)"></div></div>
 
   <!-- ======================= LỊCH SỬ ======================= -->
   <section id="tab-hist" class="tab">
@@ -138,11 +148,12 @@
           <option value="">Không dùng</option><option>chrome</option><option>edge</option><option>firefox</option><option>brave</option><option>opera</option><option>vivaldi</option>
         </select></label>
       <label>Cookie Douyin riêng <small>(tuỳ chọn, chuỗi "a=b; c=d")</small><input class="input" name="douyin_cookie"></label>
-      <label>Cookie TikTok <small>(chỉ để "Tìm đúng cụm từ" trong tab Tìm viral; chuỗi cookie khi đã đăng nhập)</small><input class="input" name="tiktok_cookie"></label>
+      <label>Cookie TikTok <small>(chuỗi cookie khi đã đăng nhập; dùng cho “Đúng cụm từ” và xem bình luận trong tab Săn viral)</small><input class="input" name="tiktok_cookie"></label>
       <label>Proxy <small>(vd. http://127.0.0.1:8080 hoặc socks5://…)</small><input class="input" name="proxy"></label>
 
       <h3>Săn viral</h3>
       <label class="chk"><input type="checkbox" name="viral_auto"> Tự thu thập các ngách đang theo dõi khi app đang mở</label>
+      <label class="chk"><input type="checkbox" name="viral_trends"> Mỗi lượt chụp thêm số video toàn TikTok của ~45 âm thanh và ~30 hashtag đáng chú ý (cho mục “sắp trend”, thêm ~2 phút)</label>
       <div class="row">
         <label>Mỗi (phút)<input class="input sm" type="number" min="30" max="1440" step="30" name="viral_interval_min"></label>
         <label>Số trang mỗi hashtag <small>(~20 video/trang)</small><input class="input sm" type="number" min="1" max="10" name="viral_pages"></label>
