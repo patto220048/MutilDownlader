@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MutilDownlader</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><span class="logo">↓</span><div><b>MutilDownlader</b><small id="ver"></small></div></div>
+  <nav>
+    <button class="nav active" data-tab="dl"><span>⤓</span>Tải xuống <em id="badge" hidden></em></button>
+    <button class="nav" data-tab="hist"><span>☰</span>Lịch sử</button>
+    <button class="nav" data-tab="set"><span>⚙</span>Cài đặt</button>
+  </nav>
+  <div class="plats">Douyin · TikTok · YouTube · Instagram · Facebook · X · Bilibili…</div>
+</aside>
+
+<main>
+  <!-- ======================= TẢI XUỐNG ======================= -->
+  <section id="tab-dl" class="tab active">
+    <div class="card input-card" id="drop">
+      <textarea id="urls" spellcheck="false" placeholder="Dán link (hoặc cả đoạn chia sẻ) — mỗi dòng một link, hoặc kéo thả file .txt vào đây"></textarea>
+      <div class="row">
+        <div class="seg" id="quality">
+          <button data-q="best">Tốt nhất</button><button data-q="1080">1080p</button><button data-q="720">720p</button><button data-q="mp3">MP3</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="force"> Tải lại cả link đã tải</label>
+        <span class="grow"></span>
+        <button class="btn ghost" id="btnPaste">Dán</button>
+        <button class="btn primary" id="btnAdd">Tải xuống</button>
+      </div>
+      <div class="warn" id="warnJs" hidden>YouTube: chưa có JS runtime (deno, hoặc Node.js ≥ 22). Một số định dạng có thể thiếu hoặc bị lỗi 403. Cài <code>deno</code> hoặc nâng Node.js rồi mở lại app.</div>
+      <div class="warn" id="warnFfmpeg" hidden>Chưa có ffmpeg: YouTube chỉ tải được bản ≤720p gộp sẵn, MP3 sẽ là M4A. Đặt <code>ffmpeg.exe</code> cạnh app hoặc chỉ đường dẫn trong Cài đặt.</div>
+    </div>
+
+    <div class="clip" id="clip" hidden>
+      <span id="clipText"></span>
+      <button class="btn primary sm" id="clipYes">Tải ngay</button>
+      <button class="btn ghost sm" id="clipNo">Bỏ qua</button>
+    </div>
+
+    <div class="toolbar">
+      <span id="counts" class="muted"></span>
+      <span class="grow"></span>
+      <button class="btn ghost sm" id="btnPauseAll">Tạm dừng hết</button>
+      <button class="btn ghost sm" id="btnResumeAll">Tiếp tục / thử lại</button>
+      <button class="btn ghost sm" id="btnClear">Xoá mục đã xong</button>
+      <button class="btn ghost sm" id="btnOpenDir">Mở thư mục</button>
+    </div>
+    <div id="jobs" class="list"></div>
+    <div id="empty" class="empty">Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.</div>
+  </section>
+
+  <!-- ======================= LỊCH SỬ ======================= -->
+  <section id="tab-hist" class="tab">
+    <div class="toolbar"><input id="histQ" class="input" placeholder="Tìm theo tiêu đề, link, mã…"><span class="grow"></span><span id="histCount" class="muted"></span></div>
+    <div id="hist" class="list"></div>
+  </section>
+
+  <!-- ======================= CÀI ĐẶT ======================= -->
+  <section id="tab-set" class="tab">
+    <form id="settings" class="card form" onsubmit="return false">
+      <h3>Lưu file</h3>
+      <label>Thư mục lưu<div class="row"><input class="input grow" name="out_dir"><button class="btn ghost sm" type="button" id="pickDir">Chọn…</button></div></label>
+      <label>Mẫu tên file <small>{author} {title} {id} {date} {platform}</small><input class="input" name="filename_template"></label>
+      <label class="chk"><input type="checkbox" name="subfolder_per_platform"> Tạo thư mục con theo nền tảng</label>
+      <label class="chk"><input type="checkbox" name="skip_downloaded"> Bỏ qua link đã tải trước đó</label>
+      <label class="chk"><input type="checkbox" name="prefer_h264"> Douyin: ưu tiên H.264 (mở được trên mọi máy) thay vì H.265</label>
+
+      <h3>Tải</h3>
+      <label>Số video tải cùng lúc<input class="input sm" type="number" min="1" max="6" name="concurrency"></label>
+      <label>Douyin: số video tối đa mỗi phút <small>(thấp hơn = ít bị chặn hơn, mặc định 18)</small><input class="input sm" type="number" min="1" max="60" name="douyin_per_minute"></label>
+      <label class="chk"><input type="checkbox" name="watch_clipboard"> Gợi ý tải khi clipboard có link</label>
+
+      <h3>Đăng nhập &amp; mạng</h3>
+      <label>Cookie trình duyệt <small>(Instagram, bài riêng tư; dự phòng cho Douyin)</small>
+        <select class="input" name="cookie_browser">
+          <option value="">Không dùng</option><option>chrome</option><option>edge</option><option>firefox</option><option>brave</option><option>opera</option><option>vivaldi</option>
+        </select></label>
+      <label>Cookie Douyin riêng <small>(tuỳ chọn, chuỗi "a=b; c=d")</small><input class="input" name="douyin_cookie"></label>
+      <label>Proxy <small>(vd. http://127.0.0.1:8080 hoặc socks5://…)</small><input class="input" name="proxy"></label>
+
+      <h3>Công cụ</h3>
+      <label>Đường dẫn ffmpeg.exe <small id="ffState"></small><input class="input" name="ffmpeg_path" placeholder="Để trống = tự tìm"></label>
+      <div class="row"><span class="muted">yt-dlp: <b id="ytv">…</b></span><button class="btn ghost sm" type="button" id="btnUpd">Cập nhật yt-dlp</button><span id="updMsg" class="muted"></span></div>
+      <div class="row end"><span id="saved" class="muted"></span><button class="btn primary" id="btnSave">Lưu cài đặt</button></div>
+    </form>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

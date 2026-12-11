@@ -4,6 +4,8 @@ yt-dlp is imported lazily: a Douyin-only session never pays for loading it.
 """
 from __future__ import annotations
 
+import json
+
 from pathlib import Path
 
 from core import http
@@ -152,7 +154,8 @@ def run(url: str, ctx, platform: str) -> dict:
                 mid = _temp_id(url)  # from the URL alone: no request spent
                 prev = ctx.store.in_history(platform, mid) if mid else None
                 if prev:
-                    return {"skipped": True, "media_id": mid, "title": prev["title"], "thumb": prev["thumb"]}
+                    return {"skipped": True, "media_id": mid, "title": prev["title"], "thumb": prev["thumb"],
+                    "files": json.loads(prev["files"] or "[]")}
             info = ydl.extract_info(url, download=True)
     except yt_dlp.utils.DownloadCancelled as e:
         raise Cancelled() from e

@@ -1,6 +1,8 @@
 """Douyin engine: throttled signed API for metadata, plain CDN download for media."""
 from __future__ import annotations
 
+import json
+
 import time
 
 from core import downloader, http
@@ -63,7 +65,8 @@ def run(url: str, ctx) -> dict:
     if not ctx.force and s.get("skip_downloaded", True):
         prev = ctx.store.in_history(PLATFORM, aweme_id)
         if prev:
-            return {"skipped": True, "media_id": aweme_id, "title": prev["title"], "thumb": prev["thumb"]}
+            return {"skipped": True, "media_id": aweme_id, "title": prev["title"], "thumb": prev["thumb"],
+                    "files": json.loads(prev["files"] or "[]")}
 
     raw, engine = _fetch_with_backoff(aweme_id, ctx)
     info = parse_aweme_detail(raw, engine)

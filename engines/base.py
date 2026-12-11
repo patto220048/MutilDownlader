@@ -83,10 +83,39 @@ def find_ffmpeg(custom: str = "") -> str | None:
     return shutil.which("ffmpeg")
 
 
+_JS_CACHE: dict = {}
+
+
+def _node_ok(path: str) -> bool:
+    """yt-dlp ignores Node older than 22."""
+    import subprocess
+
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=5,
+                             creationflags=0x08000000).stdout.strip()
+        return int(out.lstrip("v").split(".")[0]) >= 22
+    except Exception:
+        return False
+
+
 def find_js_runtime() -> dict | None:
-    """yt-dlp needs a JS runtime for YouTube; it only enables deno by default."""
-    for name in ("deno", "node", "bun"):
-        p = shutil.which(name)
-        if p:
-            return {name: {"path": p}}
-    return None
+    """yt-dlp needs a JS runtime for YouTube; it only enables deno by default.
+
+    Looks for deno / bun / node>=22 in PATH, or deno.exe / qjs.exe next to the app.
+    """
+    if "v" in _JS_CACHE:
+        return _JS_CACHE["v"]
+    found = None
+    for name, exe in (("deno", "deno.exe"), ("quickjs", "qjs.exe")):
+        local = app_dir() / exe
+        if local.is_file():
+            found = {name: {"path": str(local)}}
+            break
+    if not found:
+        for name in ("deno", "bun", "node"):
+            p = shutil.which(name)
+            if p and (name != "node" or _node_ok(p)):
+                found = {name: {"path": p}}
+                break
+    _JS_CACHE["v"] = found
+    return found
