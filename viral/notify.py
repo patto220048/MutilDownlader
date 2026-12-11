@@ -116,7 +116,7 @@ def hot_candidates(s: dict) -> list[dict]:
     where = [f"{col} >= ?", "s.created_ts >= ?", "s.measured = 1",
              "s.id NOT IN (SELECT video_id FROM alerts)"]
     min_score = s.get("tg_min_score")
-    args: list = [float(85 if min_score in (None, "") else min_score), time.time() - float(s.get("tg_max_age_h") or 24) * 3600]
+    args: list = [float(96 if min_score in (None, "") else min_score), time.time() - float(s.get("tg_max_age_h") or 24) * 3600]
     if s.get("tg_accel_only"):
         where.append("s.trend = 'up'")
     if s.get("tg_followed_only"):
@@ -213,7 +213,7 @@ def build_digest() -> str:
                    else f"https://www.tiktok.com/tag/{urllib.parse.quote(t['key'])}")
             lines.append(f'• {icons[t["status"]]} <a href="{url}">{_short(t["label"], 40)}</a> · {speed}')
     hot = con.execute("""SELECT vs.niche, count(DISTINCT s.id) n FROM scores s JOIN video_sources vs ON vs.video_id=s.id
-                         WHERE s.created_ts >= ? AND s.score >= 70 AND vs.niche IS NOT NULL AND vs.niche != ''
+                         WHERE s.created_ts >= ? AND s.score >= 85 AND vs.niche IS NOT NULL AND vs.niche != ''
                          GROUP BY vs.niche ORDER BY n DESC LIMIT 1""", (time.time() - 86400,)).fetchone()
     if hot:
         lines.append(f"\n🗂 Ngách nóng nhất: <b>{html.escape(hot['niche'])}</b> ({hot['n']} video ≥70 điểm trong 24h)")

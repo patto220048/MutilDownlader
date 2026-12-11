@@ -58,7 +58,8 @@ DEFAULT_SETTINGS = {
     "tg_token": "",
     "tg_chat": "",
     "tg_alerts": True,            # hot-video alerts after each pass (once a chat is linked)
-    "tg_min_score": 85,
+    "tg_min_score": 96,           # Viral Score formula 2 (2026-12-12); was 85 under formula 1
+    "score_formula": 2,
     "tg_max_age_h": 24,
     "tg_accel_only": False,
     "tg_followed_only": False,
@@ -174,11 +175,19 @@ class Store:
     # settings
     def settings(self) -> dict:
         s = dict(DEFAULT_SETTINGS)
+        stored = set()
         for r in self._all("SELECT key, value FROM settings"):
             try:
                 s[r["key"]] = json.loads(r["value"])
+                stored.add(r["key"])
             except ValueError:
                 pass
+        if "score_formula" not in stored:
+            # Viral Score formula 2 scores higher: a threshold left at the old default 85 would alert ~30x more
+            if s.get("tg_min_score") in (85, 85.0, "85"):
+                s["tg_min_score"] = 96
+                self._exec("INSERT OR REPLACE INTO settings VALUES (?, ?)", ("tg_min_score", "96"))
+            self._exec("INSERT OR REPLACE INTO settings VALUES (?, ?)", ("score_formula", "2"))
         env = read_env()
         s["_env"] = []  # names filled from .env (shown as such in Settings; never saved to the database)
         for name, key in ENV_KEYS.items():

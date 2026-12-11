@@ -25,8 +25,8 @@ FRESH_H = 12
 OUT_MIN_H, OUT_MAX_H, OUT_H = 36, 72, 48
 MAX_AGE_D = 7
 HIT_TOP = 0.20
-THRESHOLDS = (60, 65, 70, 75, 80, 85, 90)
-BUCKETS = ((85, 101, "≥ 85"), (75, 85, "75–85"), (60, 75, "60–75"), (0, 60, "< 60"))
+THRESHOLDS = (80, 85, 90, 93, 95, 96, 97, 98)
+BUCKETS = ((95, 101, "≥ 95"), (85, 95, "85–95"), (70, 85, "70–85"), (0, 70, "< 70"))
 FEATURES = (("score", "Viral Score"), ("velocity", "Tốc độ view/giờ"), ("outlier", "View / follower"),
             ("engagement", "Tương tác"), ("accel", "Gia tốc"), ("views", "Tổng view lúc đó"))
 

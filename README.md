@@ -25,7 +25,8 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 
 ## Săn viral TikTok (tab ★ Săn viral)
 - **Săn ngách:** gõ từ khoá (vd. `rubik`, `decor phòng trọ`), `#hashtag` hoặc `@kênh`. App lấy video của hashtag chính, tự săn thêm tối đa 3 hashtag liên quan có chứa từ khoá, rồi gợi ý các hashtag liên quan khác để bấm săn tiếp vào cùng ngách.
-- **Viral Score 0–100** (công thức giữ nguyên từ tiktok-video-virals): tốc độ tăng view/giờ 35%, view so với follower 25%, tương tác 15%, độ mới 10%, gia tốc 15%. Có thang **Toàn bộ** và **Theo ngách**; 🚀 tăng tốc / 📉 hạ nhiệt cần ít nhất 3 lần chụp số liệu.
+- **Viral Score 0–100** (công thức 2, chỉnh theo màn 🎯 Độ chính xác ngày 12/12/2026): tốc độ tăng view/giờ 80%, view so với follower 10%, độ mới 10%. Công thức cũ của tiktok-video-virals (35/25/15/10/15, có tương tác và gia tốc) đoán view 48 giờ sau kém hơn (tương quan 0,65 so với 0,78); ngưỡng Telegram theo đó đổi 85 → 96.
+- **🎯 Độ chính xác**: chấm lại điểm trên dữ liệu cũ (chỉ dùng số liệu có tới lúc đó) và so với view tăng thật 48 giờ sau; có bảng chọn ngưỡng cảnh báo. Có thang **Toàn bộ** và **Theo ngách**; 🚀 tăng tốc / 📉 hạ nhiệt cần ít nhất 3 lần chụp số liệu.
 - **Theo dõi tự động:** bấm "☆ Theo dõi tự động" sau khi săn. Bật thu thập trong Cài đặt → Săn viral (mặc định mỗi 120 phút khi app mở). Muốn thu thập cả khi tắt app: bấm "Bật" để tạo task Windows chạy `MutilDownlader.exe --collect` (log ở `%LOCALAPPDATA%\MutilDownlader\viral.log`).
 - **Nhập dữ liệu cũ:** Cài đặt → Săn viral → "Nhập dữ liệu…" (hoặc `MutilDownlader --import-tvv F:\tiktok-video-virals\data\tiktok.db`). File cũ chỉ được đọc; nhập lại nhiều lần không bị trùng.
 - **🎵 Âm thanh / # Hashtag sắp trend:** xếp theo số video mới mỗi ngày (7 ngày) và, khi có 2 lượt thu thập cách nhau ≥1,5 giờ, theo số video toàn TikTok tăng/ngày: 🔥 Bùng nổ, 🆕 Mới xuất hiện, 📈 Đang lên, 📉 Hạ nhiệt. Bấm một dòng để xem video tiêu biểu.

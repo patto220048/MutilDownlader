@@ -489,3 +489,16 @@ def test_backtest_scores_the_past_only(tmp_path, monkeypatch):
     vel = next(f for f in d["features"] if f["key"] == "velocity")
     assert vel["rho"] > 0.9
     assert backtest.cached()["n"] == res["n"]
+
+
+def test_score_formula_2_moves_old_default_threshold(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    from core import store as st
+    s = st.Store(tmp_path / "a.db")
+    s._exec("INSERT OR REPLACE INTO settings VALUES ('tg_min_score', '85')")  # saved under formula 1
+    assert s.settings()["tg_min_score"] == 96
+    s.save_settings({"tg_min_score": 85})  # chosen again under formula 2: kept
+    assert s.settings()["tg_min_score"] == 85
+    s2 = st.Store(tmp_path / "b.db")
+    s2._exec("INSERT OR REPLACE INTO settings VALUES ('tg_min_score', '90')")  # a custom value is kept
+    assert s2.settings()["tg_min_score"] == 90

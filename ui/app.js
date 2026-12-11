@@ -285,7 +285,7 @@ function ageText(h) {
   const d = Math.floor(h / 24); return d < 30 ? d + " ngày trước" : d < 365 ? Math.floor(d / 30) + " tháng trước" : Math.floor(d / 365) + " năm trước";
 }
 const hm = ts => new Date(ts * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-const scoreCls = x => x >= 85 ? "s85" : x >= 70 ? "s70" : "";
+const scoreCls = x => x >= 95 ? "s85" : x >= 85 ? "s70" : "";
 const TREND = { up: "🚀", down: "📉", flat: "", "": "" };
 
 function filters() {
@@ -708,7 +708,7 @@ async function renderAccuracy(poll) {
   const box = $("#vpOther");
   const r = await call("v_backtest", false);
   if (V.view !== "acc") return;
-  const job = r.job, res = r.result, minScore = +((S.settings || {}).tg_min_score ?? 85);
+  const job = r.job, res = r.result, minScore = +((S.settings || {}).tg_min_score ?? 96);
   let html = `<div class="card" style="margin-top:12px"><div class="row"><b class="grow">🎯 Viral Score có đoán đúng không?</b>
       <span class="muted" id="btMsg">${job.running ? esc(job.msg) : job.error ? "✗ " + esc(job.error) : res ? "Lần chấm gần nhất: " + esc(hm(Date.parse(res.at) / 1000)) : ""}</span>
       <button class="btn ${res ? "ghost" : "primary"} sm" id="btRun" ${job.running ? "disabled" : ""}>${job.running ? "Đang chấm…" : res ? "Chấm lại" : "Chấm ngay"}</button></div>

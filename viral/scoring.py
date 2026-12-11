@@ -1,7 +1,13 @@
-"""Viral Score without pandas - the formula of tiktok-video-virals/scoring.py, unchanged.
+"""Viral Score without pandas.
 
-score = 100 * (0.35·rank(velocity) + 0.25·rank(outlier) + 0.15·rank(engagement)
-               + 0.10·freshness + 0.15·rank(accel or 0.5)) / Σw
+score = 100 * (0.80·rank(velocity) + 0.10·rank(outlier) + 0.10·freshness) / Σw
+
+Weights from the backtest (viral/backtest.py, 2026-12-12, 790 TikTok videos over 13.5 days): view/h
+alone predicted the next 48 h of views better (Spearman 0.82) than the formula inherited from
+tiktok-video-virals (0.35 velocity, 0.25 outlier, 0.15 engagement, 0.10 freshness, 0.15 accel: 0.65);
+acceleration predicted nothing (0.00). Chosen on the first half of the cutoffs, it held on the second
+(0.63 -> 0.77). The score now spreads higher: the Telegram threshold moved from 85 to 96.
+Engagement and acceleration are still computed and shown, just not weighted.
 rank() = percentile rank (ties averaged, like pandas rank(pct=True)) within the platform;
 niche_score = the same, ranked within (platform, niche), keeping the video's best niche.
 """
@@ -17,7 +23,8 @@ MIN_GAP_HOURS = 0.5      # snapshots closer than this are too noisy for a veloci
 ACCEL_SMOOTH = 50        # view/h added to both speeds before comparing them
 ACCEL_UP, ACCEL_DOWN = 1.3, 0.75
 MIN_TREND_VPH = 200
-WEIGHTS = {"velocity": 0.35, "outlier": 0.25, "engagement": 0.15, "freshness": 0.10, "acceleration": 0.15}
+WEIGHTS = {"velocity": 0.80, "outlier": 0.10, "engagement": 0.0, "freshness": 0.10, "acceleration": 0.0}
+FORMULA = 2  # 1 = the tiktok-video-virals weights
 HALF_LIFE_H = 72.0
 MIN_FOLLOWERS = 100.0
 

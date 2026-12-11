@@ -99,6 +99,8 @@ Nguyên tắc:
    - Lệnh `--collect` chạy một lượt rồi thoát, không mở cửa sổ và không tải WebView2.
 
 ### 3.3 Viral Score (`viral/scoring.py`)
+> **Đổi 2026-12-12 (công thức 2):** backtest (`viral/backtest.py`) cho thấy view/giờ một mình đoán view 48 giờ sau tốt hơn công thức TVV (0,82 so với 0,65), gia tốc không đoán được gì (0,00). Trọng số mới: velocity 0,80 · outlier 0,10 · freshness 0,10; chọn trên nửa đầu dữ liệu, giữ được ở nửa sau (0,63 → 0,77). Điểm dồn lên cao hơn nên ngưỡng Telegram 85 → 96 (cài đặt cũ đang để 85 được tự chuyển). Phần dưới là công thức ban đầu.
+
 Giữ nguyên công thức TVV để điểm cũ và mới so được với nhau:
 - `velocity`: tốc độ tăng view/giờ giữa 2 lần chụp gần nhất. Nếu chưa có 2 lần chụp thì lấy view / tuổi video (giờ).
 - `engagement` = (like + 2·comment + 3·share + 2·save) / view
