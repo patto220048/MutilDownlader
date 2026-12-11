@@ -1,0 +1,167 @@
+"""Offline tests: classification, throttle/cooldown, link parsing, quality pick, retry loop."""
+import json
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import pytest  # noqa: E402
+
+from core.errors import Blocked, NotFound  # noqa: E402
+from core.ratelimit import Throttle  # noqa: E402
+from engines.base import detect_platform, extract_urls, render_name  # noqa: E402
+from engines.douyin import engine as dy  # noqa: E402
+from engines.douyin.classify import Outcome, classify_detail  # noqa: E402
+
+
+# ---------------------------------------------------------------- classify
+@pytest.mark.parametrize("status,body,expected", [
+    (200, json.dumps({"status_code": 0, "aweme_detail": {"aweme_id": "1"}}).encode(), Outcome.OK),
+    (200, b"", Outcome.BLOCKED),                                     # quiet refusal
+    (200, b"   ", Outcome.BLOCKED),
+    (200, json.dumps({"status_code": 0, "aweme_detail": None}).encode(), Outcome.BLOCKED),
+    (200, json.dumps({"status_code": 0, "aweme_detail": None,
+                      "filter_detail": {"filter_reason": "status_deleted"}}).encode(), Outcome.NOT_FOUND),
+    (200, json.dumps({"status_code": 2053, "aweme_detail": None}).encode(), Outcome.NOT_FOUND),
+    (200, b"<html><div id='verify_center'>captcha</div></html>", Outcome.BLOCKED),
+    (403, b"", Outcome.BLOCKED),
+    (429, b"", Outcome.BLOCKED),
+    (404, b"", Outcome.NOT_FOUND),
+    (502, b"", Outcome.NETWORK),
+])
+def test_classify_detail(status, body, expected):
+    assert classify_detail(status, body)[0] is expected
+
+
+def test_video_description_mentioning_captcha_is_ok():
+    body = json.dumps({"status_code": 0, "aweme_detail": {"aweme_id": "1", "desc": "captcha challenge"}}).encode()
+    assert classify_detail(200, body)[0] is Outcome.OK
+
+
+# ---------------------------------------------------------------- throttle
+def test_throttle_burst_then_spacing():
+    t = Throttle(per_minute=600, burst=3, jitter=0)  # 10/s
+    waits = []
+    t0 = time.monotonic()
+    for _ in range(3):
+        t.acquire(lambda: False, waits.append)
+    assert time.monotonic() - t0 < 2.5  # burst passes without long waits
+
+
+def test_cooldown_doubles_and_resets():
+    t = Throttle(per_minute=60, burst=2, cooldown_base=10, cooldown_max=25)
+    assert t.report_blocked() == 10
+    assert t.report_blocked() == 20
+    assert t.report_blocked() == 25  # capped
+    assert t.cooldown_left() > 20
+    t.report_ok()
+    assert t.streak == 0
+
+
+def test_acquire_reports_cooldown_wait_and_can_be_cancelled():
+    from core.errors import Cancelled
+
+    t = Throttle(per_minute=60, burst=2, cooldown_base=30)
+    t.report_blocked()
+    msgs = []
+    stop = threading.Event()
+    threading.Timer(1.2, stop.set).start()
+    with pytest.raises(Cancelled):
+        t.acquire(stop.is_set, msgs.append)
+    assert msgs and msgs[0].startswith("Đang nghỉ")
+
+
+# ---------------------------------------------------------------- links
+def test_extract_urls_from_share_text():
+    text = ("7.43 复制打开抖音，看看【作品】 https://v.douyin.com/iABCdef/ 看看 "
+            "https://youtu.be/jNQXAC9IVRw, và 7706914352277121266")
+    assert extract_urls(text) == ["https://v.douyin.com/iABCdef/", "https://youtu.be/jNQXAC9IVRw",
+                                  "7706914352277121266"]
+
+
+@pytest.mark.parametrize("url,platform", [
+    ("https://www.douyin.com/video/7706914352277121266", "douyin"),
+    ("https://v.douyin.com/abc/", "douyin"),
+    ("7706914352277121266", "douyin"),
+    ("https://www.tiktok.com/@a/video/1", "tiktok"),
+    ("https://vt.tiktok.com/ZS/", "tiktok"),
+    ("https://youtu.be/x", "youtube"),
+    ("https://www.instagram.com/reel/x/", "instagram"),
+    ("https://x.com/a/status/1", "x"),
+    ("https://example.com/v.mp4", "other"),
+])
+def test_detect_platform(url, platform):
+    assert detect_platform(url) == platform
+
+
+def test_render_name_sanitizes():
+    n = render_name("{author} - {title} [{id}]", platform="douyin", author='a/b', title='x:y*z?\n', media_id="1")
+    assert n == "a b - x y z [1]"
+
+
+# ---------------------------------------------------------------- quality pick
+Q = [
+    {"width": 1080, "height": 1920, "codec": "H.265", "data_size": 5, "bit_rate": 1, "label": "a"},
+    {"width": 1080, "height": 1920, "codec": "H.264", "data_size": 9, "bit_rate": 1, "label": "b"},
+    {"width": 720, "height": 1280, "codec": "H.264", "data_size": 4, "bit_rate": 1, "label": "c"},
+]
+
+
+def test_pick_quality():
+    assert dy._pick_quality(Q, "best", True)["label"] == "b"
+    assert dy._pick_quality(Q, "720", True)["label"] == "c"
+    assert dy._pick_quality(Q[:1], "best", True)["label"] == "a"
+
+
+# ---------------------------------------------------------------- retry loop
+class _Ctx:
+    def __init__(self):
+        self.settings = {"douyin_per_minute": 600, "douyin_cookie": ""}
+        self.notes = []
+
+    def cancelled(self):
+        return False
+
+    def status(self, text):
+        self.notes.append(text)
+
+
+def test_blocked_then_recovers(monkeypatch):
+    calls = {"n": 0}
+
+    def fake(aweme_id, cookie, force_new_tokens=False):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise Blocked("empty")
+        assert force_new_tokens  # retries mint a fresh guest identity
+        return {"aweme_id": aweme_id}, "test"
+
+    monkeypatch.setattr(dy, "fetch_detail", fake)
+    monkeypatch.setattr(dy, "throttle", Throttle(per_minute=600, burst=5, cooldown_base=0.2))
+    detail, _ = dy._fetch_with_backoff("1", _Ctx())
+    assert detail["aweme_id"] == "1" and calls["n"] == 3
+    assert dy.throttle.streak == 0
+
+
+def test_not_found_is_not_retried(monkeypatch):
+    calls = {"n": 0}
+
+    def fake(*a, **k):
+        calls["n"] += 1
+        raise NotFound("gone")
+
+    monkeypatch.setattr(dy, "fetch_detail", fake)
+    monkeypatch.setattr(dy, "throttle", Throttle(per_minute=600, burst=5))
+    with pytest.raises(NotFound):
+        dy._fetch_with_backoff("1", _Ctx())
+    assert calls["n"] == 1 and dy.throttle.streak == 0
+
+
+def test_gives_up_after_max_blocks(monkeypatch):
+    monkeypatch.setattr(dy, "fetch_detail", lambda *a, **k: (_ for _ in ()).throw(Blocked("x")))
+    monkeypatch.setattr(dy, "throttle", Throttle(per_minute=600, burst=5, cooldown_base=0.05))
+    with pytest.raises(Blocked):
+        dy._fetch_with_backoff("1", _Ctx())
+    assert dy.throttle.streak == dy.MAX_BLOCKS

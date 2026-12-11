@@ -23,8 +23,9 @@ def download(urls: list[str] | str, dest: Path, headers: dict, ctx) -> Path:
     part = dest.with_name(dest.name + ".part")
     last_err: Exception | None = None
 
-    for url in url_list:
-        for attempt in range(3):
+    # Rounds over the mirror list: a dead mirror costs one timeout, not three.
+    for attempt in range(3):
+        for url in url_list:
             if ctx.cancelled():
                 raise Cancelled()
             have = part.stat().st_size if part.exists() else 0
@@ -32,16 +33,15 @@ def download(urls: list[str] | str, dest: Path, headers: dict, ctx) -> Path:
             if have:
                 h["Range"] = f"bytes={have}-"
             try:
-                resp = http.open_stream(url, h)
+                resp = http.open_stream(url, h, timeout=15)
             except urllib.error.HTTPError as e:
                 if e.code == 416 and have:  # already complete
                     os.replace(part, dest)
                     return dest
                 last_err = e
-                break  # try the next mirror
+                continue  # next mirror
             except (urllib.error.URLError, OSError) as e:
                 last_err = e
-                time.sleep(1 + attempt)
                 continue
             try:
                 with resp:
@@ -74,6 +74,8 @@ def download(urls: list[str] | str, dest: Path, headers: dict, ctx) -> Path:
             except Cancelled:
                 raise
             except (OSError, urllib.error.URLError) as e:
-                last_err = e
-                time.sleep(1 + attempt)
+                last_err = e  # keep the .part; the next mirror resumes it
+        if ctx.cancelled():
+            raise Cancelled()
+        time.sleep(1 + attempt)
     raise NetworkError(f"Tải thất bại: {last_err}")
