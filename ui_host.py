@@ -16,10 +16,10 @@ import webbrowser
 from pathlib import Path
 
 from core.jobs import JobManager
-from core.store import app_dir
+from core.store import resource_dir
 from engines.base import PLATFORM_LABEL, extract_urls, find_ffmpeg, find_js_runtime
 
-UI_DIR = app_dir() / "ui"
+UI_DIR = resource_dir() / "ui"
 APP_VERSION = "1.0.0"
 
 
@@ -212,6 +212,12 @@ def start(browser: bool = False, port: int = 0) -> int:
         try:
             import webview
 
+            # A plain UI does not need a GPU process: ~100 MB less RAM in total.
+            os.environ.setdefault(
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+                "--disable-gpu --disable-software-rasterizer --renderer-process-limit=1 "
+                "--disable-background-networking --disable-features=msSmartScreenProtection,msEdgeSidebar",
+            )
             window = webview.create_window(
                 "MutilDownlader", str(UI_DIR / "index.html"), js_api=api,
                 width=1040, height=720, min_size=(760, 520), background_color="#0f1115",

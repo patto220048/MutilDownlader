@@ -26,6 +26,13 @@ def app_dir() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def resource_dir() -> Path:
+    """Bundled read-only files (ui/). PyInstaller puts them under _internal/."""
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    return Path(__file__).resolve().parent.parent
+
+
 DEFAULT_SETTINGS = {
     "out_dir": str(Path.home() / "Downloads" / APP_NAME),
     "quality": "best",            # best | 1080 | 720 | mp3

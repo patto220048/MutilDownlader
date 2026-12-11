@@ -164,7 +164,11 @@ class JobManager:
         from engines.base import detect_platform
 
         ids = []
+        active = {j.url for j in self._jobs.values() if j.status in ACTIVE}
         for u in urls:
+            if u in active:  # same link already queued or running
+                continue
+            active.add(u)
             platform = detect_platform(u)
             jid = self.store.add_job(u, platform, force)
             row = {"id": jid, "url": u, "platform": platform, "status": "queued", "force": force}

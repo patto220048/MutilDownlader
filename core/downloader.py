@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 import urllib.error
 from pathlib import Path
@@ -11,8 +12,28 @@ from .errors import Cancelled, NetworkError, NotFound
 
 CHUNK = 1 << 20  # 1 MiB: file is written as it arrives, never held in RAM
 
+_busy: set[str] = set()
+_busy_cv = threading.Condition()
+
 
 def download(urls: list[str] | str, dest: Path, headers: dict, ctx) -> Path:
+    """Serialise writers per destination: two jobs for the same post share one file."""
+    key = str(dest).lower()
+    with _busy_cv:
+        while key in _busy:
+            if ctx.cancelled():
+                raise Cancelled()
+            _busy_cv.wait(0.5)
+        _busy.add(key)
+    try:
+        return _download(urls, dest, headers, ctx)
+    finally:
+        with _busy_cv:
+            _busy.discard(key)
+            _busy_cv.notify_all()
+
+
+def _download(urls: list[str] | str, dest: Path, headers: dict, ctx) -> Path:
     """Download the first URL that works into dest. ctx: cancelled(), progress(done, total, speed)."""
     url_list = [u for u in ([urls] if isinstance(urls, str) else urls) if u]
     if not url_list:
