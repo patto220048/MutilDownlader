@@ -180,7 +180,7 @@ Khi 7a chạy ổn, **bạn** quyết định tắt task cũ `TikTokViralCollect
 
   Mỗi lần lấy 20 bình luận, có nút "Xem thêm", sắp xếp Nổi bật / Nhiều like. Không lưu vào DB.
 
-> **7b đã làm (2026-12-11):** xu hướng khớp bản gốc (âm thanh 156/156 cùng trạng thái và thứ tự top 20; hashtag 2.202/2.210, lệch do bản gốc tách hashtag có dấu cách thành nhiều từ). Bình luận: phương án 1 (cookie khách `ttwid`) vẫn 403, phương án 2 (yt-dlp) trả 0 bình luận → dùng phương án 3 (cookie TikTok trong Cài đặt), chưa thử với cookie thật. Lỗi 403 khi đọc bình luận không làm bộ thu thập phải chờ.
+> **7b đã làm (2026-12-11):** xu hướng khớp bản gốc (âm thanh 156/156 cùng trạng thái và thứ tự top 20; hashtag 2.202/2.210, lệch do bản gốc tách hashtag có dấu cách thành nhiều từ). Bình luận: phương án 1 (cookie khách `ttwid`) vẫn 403, phương án 2 (yt-dlp) trả 0 bình luận → dùng phương án 3 (cookie TikTok trong Cài đặt): đã thử với cookie thật ngày 2026-12-11, lấy được bình luận nhiều trang (mỗi trang 16–17 vì TikTok lọc bớt) và "Đúng cụm từ" cũng chạy. Lỗi 403 khi đọc bình luận không làm bộ thu thập phải chờ.
 
 ## 5. GĐ 7c — Tuỳ chọn (bật trong Cài đặt, tắt sẵn)
 
