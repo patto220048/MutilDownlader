@@ -715,13 +715,13 @@ async function renderTrends(kind) {
   const r = await call("v_trends", kind, niche);
   if (!r.ok) return ($("#tBody").textContent = r.error);
   if (!r.rows.length) return ($("#tBody").textContent = "Chưa đủ dữ liệu trong 7 ngày gần đây.");
-  $("#tBody").outerHTML = `<table class="ttable"><thead><tr><th>${kind === "sound" ? "Âm thanh" : "Hashtag"}</th><th>Trạng thái</th>
+  $("#tBody").outerHTML = `<div class="tscroll"><table class="ttable"><thead><tr><th>${kind === "sound" ? "Âm thanh" : "Hashtag"}</th><th>Trạng thái</th>
       <th class="n">Hôm nay</th><th>7 ngày</th><th class="n">Toàn TikTok</th><th class="n">+video/ngày</th><th class="n">%/ngày</th>
       <th class="n">Video · kênh</th><th class="n">View/giờ</th></tr></thead><tbody>${r.rows.map((t, i) => `
       <tr class="tr" data-i="${i}"><td><b>${esc(t.label)}</b></td><td><span class="badge ${t.status}">${TSTATUS[t.status]}</span></td>
       <td class="n">${t.recent}</td><td>${spark(t.daily)}</td><td class="n">${t.total != null ? num(t.total) : "–"}</td>
       <td class="n">${t.per_day != null ? (t.per_day > 0 ? "+" : "") + num(t.per_day) : "–"}</td><td class="n">${t.pct_day != null ? t.pct_day + "%" : "–"}</td>
-      <td class="n">${t.videos} · ${t.creators}</td><td class="n">${num(t.vph)}</td></tr>`).join("")}</tbody></table>
+      <td class="n">${t.videos} · ${t.creators}</td><td class="n">${num(t.vph)}</td></tr>`).join("")}</tbody></table></div>
     <div class="muted" style="margin-top:6px">Hiện ${r.rows.length}/${r.total}.</div>`;
   $$("#vpOther tr.tr").forEach(tr => tr.onclick = async () => {
     const nx = tr.nextElementSibling;

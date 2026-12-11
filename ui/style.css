@@ -151,7 +151,10 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .whead { font-weight: 600; margin-top: 10px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent2); }
 .vviews { margin-top: 12px; }
+.tscroll { overflow-x: auto; }  /* a wide table scrolls inside its card, never the whole page */
 .ttable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ttable tr.texp > td { max-width: 1px; }  /* the video strip takes the table's width instead of widening it */
+.ttable tr.texp .mini { overflow-x: auto; }
 .ttable th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .ttable td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .ttable tr.tr:hover { background: var(--card); cursor: pointer; }
