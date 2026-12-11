@@ -1,0 +1,8 @@
+downloads/
+build/
+dist/
+*.db
+*.db-*
+__pycache__/
+*.pyc
+.venv/
