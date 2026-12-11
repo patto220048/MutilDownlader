@@ -48,6 +48,11 @@ DEFAULT_SETTINGS = {
     "douyin_per_minute": 18,
     "skip_downloaded": True,
     "watch_clipboard": True,
+    # viral hunting (GĐ 7)
+    "viral_auto": False,          # collect every viral_interval_min while the app is open
+    "viral_interval_min": 120,
+    "viral_pages": 3,             # pages of ~20 videos per hashtag per pass
+    "viral_region": "VN",
 }
 
 SCHEMA = """
@@ -151,6 +156,9 @@ class Store:
             "ORDER BY finished DESC LIMIT ?",
             (like, like, like, limit),
         )
+
+    def history_ids(self, platform: str) -> set[str]:
+        return {r["media_id"] for r in self._all("SELECT media_id FROM history WHERE platform=?", (platform,))}
 
     def delete_history(self, platform: str, media_id: str) -> None:
         self._exec("DELETE FROM history WHERE platform=? AND media_id=?", (platform, media_id))

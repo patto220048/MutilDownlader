@@ -189,3 +189,87 @@ def test_tiktok_signer_vendored():
     from vendor.dtk_signing import tiktok_sign
     q, _ = tiktok_sign.sign([("aid", "1988"), ("browser_version", "5.0 (Windows)")], "UA")
     assert "browser_version=5.0%20(Windows)" in q and "X-Bogus=" in q
+
+
+# ---------------- săn viral (GĐ 7a)
+import pytest as _pytest
+
+
+@_pytest.fixture
+def vdb(tmp_path):
+    from viral import db
+    db.set_path(tmp_path / "viral.db")
+    yield db
+    db.set_path(None)
+
+
+def test_pct_rank_matches_pandas_average_ties():
+    from viral.scoring import pct_rank
+    assert pct_rank([10, 20, 20, None, 5]) == [0.5, 0.875, 0.875, None, 0.25]
+
+
+def _item(vid, views, created, followers=1000, tag="abc"):
+    return {"id": vid, "desc": f"v{vid} #{tag}", "createTime": created,
+            "author": {"id": "a" + vid, "uniqueId": "u" + vid}, "authorStats": {"followerCount": followers},
+            "stats": {"playCount": views, "diggCount": views // 10, "commentCount": 1, "shareCount": 1,
+                      "collectCount": 1},
+            "video": {"duration": 15, "cover": "c"}, "music": {"id": 9, "title": "m"},
+            "textExtra": [{"hashtagName": tag}, {"hashtagName": "fyp"}]}
+
+
+def test_scoring_velocity_trend_and_niche(vdb):
+    from viral import scoring
+    con = vdb.connect()
+    now = 1_800_000_000
+    created = now - 10 * 3600
+    # video 1 accelerates: +1000 view/h, then +5000 view/h; video 2 stalls
+    for k, (v1, v2) in enumerate([(1000, 50000), (11000, 52000), (61000, 53000)]):
+        ts = vdb.ts_iso(now - (2 - k) * 10 * 3600 / 2)
+        vdb.save_web_item(con, _item("1", v1, created), "abc", "N1", ts)
+        vdb.save_web_item(con, _item("2", v2, created), "abc", "N1", ts)
+    con.commit()
+    rows = {r["id"]: r for r in scoring.compute(now)}
+    assert rows["1"]["measured"] and rows["1"]["trend"] == "up"
+    assert rows["2"]["trend"] == "down"
+    assert rows["1"]["score"] > rows["2"]["score"]
+    assert rows["1"]["best_niche"] == "N1" and rows["1"]["niche_rank"] == 1 and rows["1"]["niche_size"] == 2
+    assert scoring.refresh(now) == 2
+
+
+def test_save_web_item_and_related_tags(vdb):
+    from viral import collect
+    con = vdb.connect()
+    for i in range(3):
+        vdb.save_web_item(con, _item(str(i), 100, 1_700_000_000, tag="rubikcube"), "rubik", "rubik", "2026-12-01T00:00:00Z")
+    con.commit()
+    v = con.execute("SELECT url, duration_ms, created_at FROM videos WHERE id='0'").fetchone()
+    assert v["url"] == "https://www.tiktok.com/@u0/video/0" and v["duration_ms"] == 15000
+    assert collect.related_tags(con, {"0", "1", "2"}, {"rubik"}) == [("rubikcube", 3)]  # 'fyp' is generic
+
+
+def test_db_lock_is_exclusive(vdb):
+    assert vdb.try_lock("x") and not vdb.try_lock("x")
+    vdb.unlock("x")
+    assert vdb.try_lock("x")
+
+
+def test_import_tvv_is_idempotent(vdb, tmp_path):
+    import sqlite3
+    from viral import importer
+    root = tmp_path / "tvv"
+    (root / "data").mkdir(parents=True)
+    old = sqlite3.connect(root / "data" / "tiktok.db")
+    old.executescript(vdb.SCHEMA)
+    old.execute("INSERT INTO videos (id, created_at, platform) VALUES ('7', '2026-12-01T00:00:00Z', 'tiktok')")
+    old.execute("INSERT INTO snapshots VALUES ('7', '2026-12-01T01:00:00Z', 5, 1, 0, 0, 0)")
+    old.execute("INSERT INTO runs (started_at) VALUES ('2026-12-01T01:00:00Z')")
+    old.commit()
+    old.close()
+    (root / "config.yaml").write_text("hashtags:\n  - { name: a, niche: Ẩm thực }  # x\ncollect:\n  pages: 3\n",
+                                      encoding="utf-8")
+    (root / "watchlist.yaml").write_text("hashtags:\n- name: rubik\n  niche: rubik\n", encoding="utf-8")
+    first = importer.import_tvv(root / "data" / "tiktok.db")
+    again = importer.import_tvv(root / "data" / "tiktok.db")
+    assert first["videos"] == 1 and first["snapshots"] == 1 and first["runs"] == 1 and first["watch"] == 2
+    assert all(v == 0 for v in again.values())
+    assert {r["tag"]: r["niche"] for r in vdb.connect().execute("SELECT * FROM watch")} == {"a": "Ẩm thực", "rubik": "rubik"}

@@ -163,14 +163,15 @@ def _from_ytdlp(entries: list, source: str) -> list[dict]:
 
 
 # ------------------------------------------------------------------ strategies
-def _by_channel(handle: str, cursor: int, count: int, proxy: str) -> dict:
+def _channel_entries(handle: str, start: int, count: int) -> list[dict]:
+    """Raw yt-dlp flat entries of a channel (TikTok refuses /api/user/detail/ to guests)."""
     from engines.ytdlp_engine import _yt_dlp
 
     yt_dlp = _yt_dlp()
     opts = {"extract_flat": True, "quiet": True, "no_warnings": True, "skip_download": True,
-            "playliststart": cursor + 1, "playlistend": cursor + count}
-    if proxy:
-        opts["proxy"] = proxy
+            "playliststart": start + 1, "playlistend": start + count}
+    if http.get_proxy():
+        opts["proxy"] = http.get_proxy()
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(f"https://www.tiktok.com/@{handle}", download=False)
@@ -179,23 +180,32 @@ def _by_channel(handle: str, cursor: int, count: int, proxy: str) -> dict:
         if "not exist" in msg.lower() or "404" in msg:
             raise NotFound(f"Không tìm thấy kênh @{handle}.") from e
         raise Blocked(msg) from e
-    entries = list(info.get("entries") or [])
-    videos = _from_ytdlp(entries, f"Kênh @{handle}")
+    return [e for e in info.get("entries") or [] if e]
+
+
+def _by_channel(handle: str, cursor: int, count: int) -> dict:
+    entries = _channel_entries(handle, cursor, count)
     first = entries[0] if entries else {}
     return {
         "strategy": "user_posts",
         "meta": {"channel": first.get("channel") or handle, "uniqueId": handle},
-        "cursor": str(cursor + len(entries)), "hasMore": len(entries) >= count, "videos": videos,
+        "cursor": str(cursor + len(entries)), "hasMore": len(entries) >= count,
+        "videos": _from_ytdlp(entries, f"Kênh @{handle}"),
     }
 
 
-def _by_keyword(keyword: str, region: str, cursor: int, count: int, cookie: str) -> dict:
+def _keyword_raw(keyword: str, region: str, cursor: int, count: int, cookie: str) -> dict:
     if not cookie:
         raise NeedLogin("Tìm chính xác cụm từ cần cookie TikTok đã đăng nhập (dán trong Cài đặt).")
     data = _call("search/item/full", {**_base_params(region), "keyword": keyword, "offset": str(cursor),
                                       "count": str(count), "search_source": "normal_search"}, cookie)
     if data.get("status_code") == 2483:
         raise NeedLogin("Cookie TikTok chưa đăng nhập hoặc đã hết hạn (lỗi 2483).")
+    return data
+
+
+def _by_keyword(keyword: str, region: str, cursor: int, count: int, cookie: str) -> dict:
+    data = _keyword_raw(keyword, region, cursor, count, cookie)
     return {"strategy": "keyword_search", "meta": {}, "cursor": str(data.get("cursor") or 0),
             "hasMore": bool(data.get("has_more")), "videos": _from_api(data.get("item_list"), f"Từ khoá: {keyword}")}
 
@@ -234,7 +244,7 @@ def search(keyword: str, region: str = "VN", cursor: str | int = 0, count: int =
     count = max(5, min(int(count or 30), 50))
     t0 = time.monotonic()
     if keyword.startswith("@") or mode == "user":
-        res = _by_channel(keyword.lstrip("@").strip(), cursor_i, count, http.get_proxy())
+        res = _by_channel(keyword.lstrip("@").strip(), cursor_i, count)
     elif mode == "keyword":
         res = _by_keyword(keyword, region, cursor_i, count, cookie)
     else:

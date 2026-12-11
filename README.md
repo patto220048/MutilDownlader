@@ -23,6 +23,13 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 - Chất lượng: Tốt nhất / 1080p / 720p / MP3. Douyin ưu tiên H.264 để mở được trên mọi máy.
 - Cài đặt: thư mục lưu, mẫu tên file `{author} {title} {id} {date} {platform}`, số video tải cùng lúc, giới hạn Douyin (video/phút), cookie trình duyệt, proxy, đường dẫn ffmpeg.
 
+## Săn viral TikTok (tab ★ Săn viral)
+- **Săn ngách:** gõ từ khoá (vd. `rubik`, `decor phòng trọ`), `#hashtag` hoặc `@kênh`. App lấy video của hashtag chính, tự săn thêm tối đa 3 hashtag liên quan có chứa từ khoá, rồi gợi ý các hashtag liên quan khác để bấm săn tiếp vào cùng ngách.
+- **Viral Score 0–100** (công thức giữ nguyên từ tiktok-video-virals): tốc độ tăng view/giờ 35%, view so với follower 25%, tương tác 15%, độ mới 10%, gia tốc 15%. Có thang **Toàn bộ** và **Theo ngách**; 🚀 tăng tốc / 📉 hạ nhiệt cần ít nhất 3 lần chụp số liệu.
+- **Theo dõi tự động:** bấm "☆ Theo dõi tự động" sau khi săn. Bật thu thập trong Cài đặt → Săn viral (mặc định mỗi 120 phút khi app mở). Muốn thu thập cả khi tắt app: bấm "Bật" để tạo task Windows chạy `MutilDownlader.exe --collect` (log ở `%LOCALAPPDATA%\MutilDownlader\viral.log`).
+- **Nhập dữ liệu cũ:** Cài đặt → Săn viral → "Nhập dữ liệu…" (hoặc `MutilDownlader --import-tvv F:\tiktok-video-virals\data\tiktok.db`). File cũ chỉ được đọc; nhập lại nhiều lần không bị trùng.
+- Không cần Docker/dtk: app tự ký request TikTok. Dữ liệu nằm ở `%LOCALAPPDATA%\MutilDownlader\viral.db`.
+
 ## Chống bị chặn khi tải nhiều Douyin
 - Chỉ giới hạn **lệnh gọi API lấy thông tin** (mặc định 18 video/phút, cho phép dồn 5 lệnh liền, thời gian giữa các lệnh dao động ±30%). Tải file từ CDN thì không giới hạn.
 - Phân biệt "bị chặn" (HTTP 403/429…, trả về 200 nhưng rỗng, trang xác minh) với "video không tồn tại". Video không tồn tại thì báo lỗi luôn, không nghỉ.

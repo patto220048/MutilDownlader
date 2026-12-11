@@ -1,6 +1,8 @@
 # Kế hoạch GĐ 7: đưa "Săn video viral" (F:\tiktok-video-virals) vào MutilDownlader
 
-Ngày lập: 2026-12-11 · Trạng thái: chờ duyệt
+Ngày lập: 2026-12-11 · Trạng thái: **7a xong (2026-12-11)**, 7b–7c chưa làm
+
+> Khác kế hoạch ở 7a: dữ liệu viral nằm ở file riêng `viral.db` (cạnh `data.db`, tên bảng giữ như TVV) thay vì bảng tiền tố `v_` trong `data.db`, để bộ thu thập (kể cả tiến trình `--collect` từ Task Scheduler) ghi nhiều không khoá hàng đợi tải. Danh sách video lấy từ cache `scores` bằng SQL (LIMIT/OFFSET), không giữ cả bảng trong RAM.
 
 ## 0. Tóm tắt
 

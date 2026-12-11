@@ -50,6 +50,9 @@ class Api:
         self._mgr = mgr
         self._window = None  # set when running in pywebview
         self._last_clip = ""
+        self._import: dict = {"running": False}
+        from viral.collect import Scheduler
+        self._sched = Scheduler(self._mgr.store.settings)
 
     # ---- startup / state
     def init(self) -> dict:
@@ -163,42 +166,112 @@ class Api:
         self._last_clip = text
         return extract_urls(text)[:50]
 
-    # ---- viral TikTok search
-    def viral_search(self, keyword: str, region: str = "VN", cursor=0, count: int = 30,
-                     mode: str = "auto", challenge_id: str = "") -> dict:
-        from core.errors import DownloadError
-        from engines import tiktok_search
+    # ---- săn viral (GĐ 7)
+    def _downloaded(self) -> set:
+        from viral import db as vdb
+        ids = self._mgr.store.history_ids("tiktok")
+        ids |= {r[0] for r in vdb.connect().execute("SELECT video_id FROM downloads")}
+        return ids
 
+    def _viral_call(self, fn, *a):
+        from core.errors import DownloadError
         try:
-            res = tiktok_search.search(keyword, region, cursor, count, mode,
-                                       self._mgr.settings.get("tiktok_cookie", ""), challenge_id)
-            return {"ok": True, **res}
+            return {"ok": True, **fn(*a)}
         except DownloadError as e:
             return {"ok": False, "error": str(e), "hint": e.user_hint}
         except Exception as e:  # keep the UI alive
             return {"ok": False, "error": f"{type(e).__name__}: {e}", "hint": ""}
 
-    def viral_export(self, videos: list) -> str:
-        """Write the shown results to a CSV (Excel-friendly UTF-8 BOM) in the download folder."""
-        import csv
-        import time
+    def v_overview(self) -> dict:
+        from viral import collect, service
+        def go():
+            o = service.overview()
+            o["state"] = collect.state()
+            o["next_due"] = self._sched.next_due()
+            o["task"] = service.task_status()
+            o["import"] = dict(self._import)
+            return o
+        return self._viral_call(go)
 
-        out = Path(self._mgr.settings["out_dir"]).expanduser()
-        out.mkdir(parents=True, exist_ok=True)
-        path = out / f"tiktok_viral_{time.strftime('%Y%m%d_%H%M%S')}.csv"
-        cols = ["url", "author", "desc", "views", "likes", "comments", "shares", "saves", "er_percent",
-                "posted", "duration_s", "tags"]
-        with open(path, "w", newline="", encoding="utf-8-sig") as f:
-            w = csv.writer(f)
-            w.writerow(cols)
-            for v in videos or []:
-                st = v.get("stats") or {}
-                w.writerow([v.get("tiktokUrl"), (v.get("author") or {}).get("uniqueId"), v.get("desc"),
-                            st.get("views"), st.get("likes"), st.get("comments"), st.get("shares"),
-                            st.get("saves"), st.get("engagementRate"),
-                            time.strftime("%Y-%m-%d", time.localtime(v.get("createTime") or 0)),
-                            v.get("duration"), " ".join("#" + t for t in v.get("tags") or [])])
-        return str(path)
+    def v_list(self, f: dict) -> dict:
+        from viral import service
+        return self._viral_call(lambda: service.list_videos(f or {}, self._downloaded()))
+
+    def v_detail(self, vid: str) -> dict:
+        from viral import service
+        return self._viral_call(lambda: service.detail(str(vid)))
+
+    def v_hunt(self, keyword: str, mode: str = "auto", label: str = "") -> dict:
+        from viral import collect
+        s = self._mgr.settings
+        return self._viral_call(lambda: collect.hunt(keyword, s.get("viral_region") or "VN",
+                                                      int(s.get("viral_pages") or 3), label=label or None, mode=mode,
+                                                      cookie=s.get("tiktok_cookie", "")))
+
+    def v_follow(self, niche: str, tags: list) -> dict:
+        from viral import collect
+        return {"ok": True, "added": collect.follow(niche, list(tags or []))}
+
+    def v_unfollow(self, niche: str) -> dict:
+        from viral import collect
+        return {"ok": True, "removed": collect.unfollow_niche(niche)}
+
+    def v_watch_set(self, tag: str, enabled=None, niche=None, delete=False) -> dict:
+        from viral import db as vdb
+        con = vdb.connect()
+        if delete:
+            con.execute("DELETE FROM watch WHERE tag=?", (tag,))
+        else:
+            if enabled is not None:
+                con.execute("UPDATE watch SET enabled=? WHERE tag=?", (int(bool(enabled)), tag))
+            if niche:
+                con.execute("UPDATE watch SET niche=? WHERE tag=?", (niche.strip(), tag))
+        con.commit()
+        return {"ok": True}
+
+    def v_collect_now(self) -> dict:
+        return {"ok": self._sched.run_now()}
+
+    def v_import(self, path: str = "") -> dict:
+        from viral import importer
+        if self._import.get("running"):
+            return {"ok": False, "error": "Đang nhập."}
+        path = path or str(importer.DEFAULT_GUESS)
+
+        def work():
+            def prog(pct, msg):
+                self._import.update(pct=pct, msg=msg)
+            try:
+                self._import.update(running=True, pct=0, msg="Bắt đầu…", result=None, error="")
+                res = importer.import_tvv(path, prog)
+                from viral import scoring
+                self._import.update(msg="Đang chấm điểm…")
+                scoring.refresh()
+                self._import.update(result=res, msg="Xong")
+            except Exception as e:
+                self._import.update(error=f"{type(e).__name__}: {e}")
+            finally:
+                self._import["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"ok": True, "path": path}
+
+    def v_pick_db(self) -> str:
+        if not self._window:
+            return ""
+        import webview
+        r = self._window.create_file_dialog(webview.OPEN_DIALOG, file_types=("SQLite (*.db)",))
+        return r[0] if r else ""
+
+    def v_task(self, enable: bool) -> dict:
+        from viral import service
+        return service.task_set(bool(enable), int(self._mgr.settings.get("viral_interval_min") or 120))
+
+    def v_export(self, f: dict) -> str:
+        from viral import service
+        path = service.export_csv(f or {}, self._downloaded(),
+                                  Path(self._mgr.settings["out_dir"]).expanduser())
+        return path
 
     def open_url(self, url: str):
         if isinstance(url, str) and url.startswith("https://www.tiktok.com/"):

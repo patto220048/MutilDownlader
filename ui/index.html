@@ -11,7 +11,7 @@
   <div class="brand"><span class="logo">↓</span><div><b>MutilDownlader</b><small id="ver"></small></div></div>
   <nav>
     <button class="nav active" data-tab="dl"><span>⤓</span>Tải xuống <em id="badge" hidden></em></button>
-    <button class="nav" data-tab="viral"><span>★</span>Tìm viral TikTok</button>
+    <button class="nav" data-tab="viral"><span>★</span>Săn viral</button>
     <button class="nav" data-tab="hist"><span>☰</span>Lịch sử</button>
     <button class="nav" data-tab="set"><span>⚙</span>Cài đặt</button>
   </nav>
@@ -54,45 +54,62 @@
     <div id="empty" class="empty">Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.</div>
   </section>
 
-  <!-- ======================= TÌM VIRAL TIKTOK ======================= -->
+  <!-- ======================= SĂN VIRAL ======================= -->
   <section id="tab-viral" class="tab">
     <div class="card">
       <div class="row">
-        <input id="vKw" class="input grow" placeholder="Ngách (vd. decor phòng trọ), #hashtag hoặc @kênh" style="min-width:240px">
-        <select id="vRegion" class="input" style="width:150px">
-          <option value="VN">Việt Nam</option><option value="US">Hoa Kỳ</option><option value="GB">Anh</option>
-          <option value="JP">Nhật Bản</option><option value="KR">Hàn Quốc</option><option value="TH">Thái Lan</option>
-          <option value="ID">Indonesia</option><option value="SG">Singapore</option>
-        </select>
-        <select id="vMode" class="input" style="width:230px">
-          <option value="auto">Tự động: hashtag / @kênh</option>
+        <input id="vKw" class="input grow" placeholder="Săn ngách: rubik, decor phòng trọ, #skincare hoặc @kênh" style="min-width:260px">
+        <select id="vMode" class="input" style="width:220px">
+          <option value="auto">Hashtag / @kênh (không cần đăng nhập)</option>
           <option value="keyword">Đúng cụm từ (cần cookie TikTok)</option>
         </select>
-        <button class="btn primary" id="vGo">Tìm</button>
+        <button class="btn primary" id="vGo">Săn ngay</button>
       </div>
-      <div class="row filters">
-        <label>Sắp xếp<select id="vSort" class="input">
-          <option value="views">Lượt xem</option><option value="likes">Lượt thích</option>
-          <option value="er">Tỷ lệ tương tác (ER%)</option><option value="saves">Lượt lưu</option>
-          <option value="shares">Lượt chia sẻ</option><option value="new">Mới nhất</option>
-        </select></label>
-        <label>Xem tối thiểu<input id="vMinViews" class="input" type="number" min="0" step="10000" value="0"></label>
-        <label>Thích tối thiểu<input id="vMinLikes" class="input" type="number" min="0" step="1000" value="0"></label>
-        <label>Đăng trong<select id="vDays" class="input">
-          <option value="0">Mọi lúc</option><option value="7">7 ngày</option><option value="30">30 ngày</option><option value="90">3 tháng</option>
-        </select></label>
+      <div class="row vstatus">
+        <span id="vStat" class="muted grow"></span>
+        <button class="btn ghost sm" id="vCollect">Thu thập ngay</button>
+        <button class="btn ghost sm" id="vWatchBtn">Theo dõi tự động…</button>
       </div>
     </div>
+
+    <div id="vHuntBox" class="card vhunt" hidden></div>
+
+    <div class="card vfilters">
+      <label>Ngách<select id="fNiche" class="input"></select></label>
+      <label>Thang điểm<div class="seg" id="fScale"><button data-v="0" class="on">Toàn bộ</button><button data-v="1">Theo ngách</button></div></label>
+      <label>Đăng trong<select id="fDays" class="input">
+        <option value="1">24 giờ</option><option value="3">3 ngày</option><option value="7" selected>7 ngày</option>
+        <option value="30">30 ngày</option><option value="0">Mọi lúc</option></select></label>
+      <label>Xu hướng<select id="fTrend" class="input"><option value="">Tất cả</option><option value="up">🚀 Tăng tốc</option><option value="down">📉 Hạ nhiệt</option></select></label>
+      <label>Điểm ≥<input id="fScore" class="input" type="number" min="0" max="100" step="5" value="0"></label>
+      <label>View ≥<input id="fViews" class="input" type="number" min="0" step="10000" value="0"></label>
+      <label>Sắp xếp<select id="fSort" class="input">
+        <option value="score">Viral Score</option><option value="momentum">🚀 Đang tăng tốc</option>
+        <option value="velocity">View / giờ</option><option value="er">Tương tác (ER%)</option>
+        <option value="views">Lượt xem</option><option value="new">Mới nhất</option></select></label>
+      <label>Tìm<input id="fQ" class="input" placeholder="mô tả, @kênh"></label>
+      <label class="chk"><input type="checkbox" id="fNotDl"> Chỉ video chưa tải</label>
+    </div>
+
     <div class="toolbar">
       <span id="vMeta" class="muted"></span><span class="grow"></span>
-      <button class="btn ghost sm" id="vAll" hidden>Chọn tất cả</button>
+      <button class="btn ghost sm" id="vAll">Chọn tất cả</button>
       <button class="btn primary sm" id="vDl" hidden>Tải mục đã chọn</button>
-      <button class="btn ghost sm" id="vCsv" hidden>Xuất CSV</button>
-      <button class="btn ghost sm" id="vMore" hidden>Tải thêm kết quả</button>
+      <button class="btn ghost sm" id="vTop">Tải top 10</button>
+      <button class="btn ghost sm" id="vCsv">Xuất CSV</button>
     </div>
     <div id="vGrid" class="vgrid"></div>
-    <div id="vEmpty" class="empty">Nhập một ngách, #hashtag hoặc @kênh để tìm video đang viral. Kết quả lọc và sắp xếp ngay trên máy.</div>
+    <div class="row" style="justify-content:center;margin:14px 0"><button class="btn ghost" id="vMore" hidden>Xem thêm</button></div>
+    <div id="vEmpty" class="empty" hidden>
+      Chưa có dữ liệu. Gõ một ngách ở trên rồi bấm <b>Săn ngay</b>, hoặc
+      <button class="btn ghost sm" id="vImportEmpty">Nhập dữ liệu từ tiktok-video-virals</button>
+    </div>
   </section>
+
+  <!-- popup chi tiết video -->
+  <div id="vModal" class="modal" hidden><div class="mbox" id="vModalBox"></div></div>
+  <!-- popup theo dõi tự động -->
+  <div id="wModal" class="modal" hidden><div class="mbox" id="wModalBox"></div></div>
 
   <!-- ======================= LỊCH SỬ ======================= -->
   <section id="tab-hist" class="tab">
@@ -124,6 +141,23 @@
       <label>Cookie TikTok <small>(chỉ để "Tìm đúng cụm từ" trong tab Tìm viral; chuỗi cookie khi đã đăng nhập)</small><input class="input" name="tiktok_cookie"></label>
       <label>Proxy <small>(vd. http://127.0.0.1:8080 hoặc socks5://…)</small><input class="input" name="proxy"></label>
 
+      <h3>Săn viral</h3>
+      <label class="chk"><input type="checkbox" name="viral_auto"> Tự thu thập các ngách đang theo dõi khi app đang mở</label>
+      <div class="row">
+        <label>Mỗi (phút)<input class="input sm" type="number" min="30" max="1440" step="30" name="viral_interval_min"></label>
+        <label>Số trang mỗi hashtag <small>(~20 video/trang)</small><input class="input sm" type="number" min="1" max="10" name="viral_pages"></label>
+        <label>Khu vực<select class="input sm" name="viral_region">
+          <option value="VN">VN</option><option value="US">US</option><option value="GB">GB</option><option value="JP">JP</option>
+          <option value="KR">KR</option><option value="TH">TH</option><option value="ID">ID</option><option value="SG">SG</option></select></label>
+      </div>
+      <div class="row">
+        <span class="muted grow" id="taskState">Thu thập cả khi app đã tắt: tạo task Windows chạy <code>MutilDownlader.exe --collect</code>.</span>
+        <button class="btn ghost sm" type="button" id="taskBtn">Bật</button>
+      </div>
+      <div class="row">
+        <span class="muted grow" id="impState">Nhập video và lịch sử số liệu từ F:\tiktok-video-virals (file cũ chỉ được đọc, không bị sửa).</span>
+        <button class="btn ghost sm" type="button" id="impBtn">Nhập dữ liệu…</button>
+      </div>
       <h3>Công cụ</h3>
       <label>Đường dẫn ffmpeg.exe <small id="ffState"></small><input class="input" name="ffmpeg_path" placeholder="Để trống = tự tìm"></label>
       <div class="row"><span class="muted">yt-dlp: <b id="ytv">…</b></span><button class="btn ghost sm" type="button" id="btnUpd">Cập nhật yt-dlp</button><span id="updMsg" class="muted"></span></div>

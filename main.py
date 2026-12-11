@@ -3,6 +3,8 @@
     MutilDownlader            open the desktop app (WebView2 window)
     MutilDownlader --browser  same UI in the default browser (no WebView2 needed)
     MutilDownlader --cli URL [URL...] [-o DIR] [-q best|1080|720|mp3] [--force]
+    MutilDownlader --collect          one viral collection pass (for Task Scheduler), then exit
+    MutilDownlader --import-tvv PATH  import tiktok-video-virals' data/tiktok.db
 """
 from __future__ import annotations
 
@@ -53,6 +55,37 @@ def run_cli(args) -> int:
     return 1 if failed else 0
 
 
+def run_collect() -> int:
+    from core import http
+    from core.store import Store, data_dir
+    from viral import collect
+
+    s = Store().settings()
+    http.set_proxy(s.get("proxy", ""))
+    log_path = data_dir() / "viral.log"
+    if log_path.exists() and log_path.stat().st_size > 2_000_000:
+        log_path.replace(log_path.with_suffix(".log.1"))
+    with open(log_path, "a", encoding="utf-8") as fh:
+        def log(msg):
+            line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+            fh.write(line + "\n")
+            fh.flush()
+            print(line, flush=True)
+        r = collect.run_once({"pages": s.get("viral_pages") or 3, "region": s.get("viral_region") or "VN"}, log)
+        if not r.get("ok") and r.get("error"):
+            log(r["error"])
+    return 0 if r.get("ok") else 1
+
+
+def run_import(path: str) -> int:
+    from viral import importer, scoring
+
+    res = importer.import_tvv(path, lambda pct, msg: print(f"{pct:3d}% {msg}", flush=True))
+    print("Đã nhập:", res)
+    print("Chấm điểm:", scoring.refresh(), "video")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="MutilDownlader")
     ap.add_argument("--cli", dest="urls", nargs="+", help="tải ngay các link này rồi thoát")
@@ -61,7 +94,13 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="tải lại cả link đã tải")
     ap.add_argument("--browser", action="store_true", help="mở giao diện trong trình duyệt")
     ap.add_argument("--port", type=int, default=0)
+    ap.add_argument("--collect", action="store_true", help="thu thập viral một lượt rồi thoát")
+    ap.add_argument("--import-tvv", metavar="DB", help="nhập dữ liệu tiktok-video-virals")
     args = ap.parse_args()
+    if args.collect:
+        return run_collect()
+    if args.import_tvv:
+        return run_import(args.import_tvv)
     if args.urls:
         return run_cli(args)
     from ui_host import start
