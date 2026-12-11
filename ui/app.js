@@ -251,6 +251,15 @@ $("#ytTest").onclick = async () => {
   const r = await call("v_yt_test", k);
   $("#ytState").textContent = r.ok ? `✓ Key dùng được: bảng thịnh hành có ${r.shorts}/${r.total} Shorts. Bấm Lưu.` : "✗ " + r.error;
 };
+$("#chFetch").onclick = async () => {
+  const b = $("#chFetch"); b.disabled = true; b.textContent = "Đang đọc kênh…";
+  const r = await call("v_channel_profile", $("#chUrl").value.trim());
+  b.disabled = false; b.textContent = "Lấy từ kênh";
+  if (!r.ok) return toast(r.error, 6000);
+  if ($("#chProfile").value.trim() && !confirm("Thay hồ sơ đang có bằng hồ sơ đọc từ kênh?")) return;
+  $("#chProfile").value = r.profile;
+  toast(`Đã đọc kênh ${r.title}. Sửa thêm nếu cần rồi bấm Lưu cài đặt.`, 5000);
+};
 $("#openEnv").onclick = async () => {
   const r = await call("open_env");
   $("#envPath").textContent = r.path + " — sửa xong lưu file, rồi bấm Lưu ở dưới (hoặc mở lại app).";
@@ -477,6 +486,14 @@ function mdHtml(md) {
   for (const raw of (md || "").split("\n")) {
     const l = raw.trimEnd();
     let m;
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(l)) continue;  // the |---|---| separator
+      const cells = l.trim().slice(1, -1).split("|").map(c => `<td>${inline(c.trim())}</td>`).join("");
+      if (list !== "table") { close(); out += `<table class="mdt">`; list = "table"; }
+      out += `<tr>${cells}</tr>`; continue;
+    }
+    if (/^\s*-{3,}\s*$/.test(l)) { close(); out += "<hr>"; continue; }
+    if ((m = l.match(/^_(.+)_$/))) { close(); out += `<p class="muted"><i>${inline(m[1])}</i></p>`; continue; }
     if ((m = l.match(/^#{1,4}\s+(.*)/))) { close(); out += `<h5>${inline(m[1])}</h5>`; }
     else if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (list !== "ul") { close(); out += "<ul>"; list = "ul"; } out += `<li>${inline(m[1])}</li>`; }
     else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { close(); out += "<ol>"; list = "ol"; } out += `<li>${inline(m[1])}</li>`; }
@@ -514,6 +531,26 @@ async function aiShow(id) {
     <div class="aimd">${mdHtml(a.result_md)}</div>
     ${ideas.length ? `<div class="row" style="margin-top:6px;flex-wrap:wrap"><span class="muted">Lưu ý tưởng:</span>${ideas.map(t =>
       `<button class="chip" data-a="aiidea" data-t="${esc(t)}">⭐ ${esc(t)}</button>`).join("")}</div>` : ""}`;
+}
+async function scriptShow(id) {
+  const box = $("#mScript"); if (!box) return;
+  const r = await call("v_script_get", id), j = r.job || {};
+  if (j.running) {
+    box.innerHTML = `<span class="muted">⏳ ${esc(j.msg || "Đang viết…")}</span>`;
+    clearTimeout(V.scTimer); V.scTimer = setTimeout(() => { if (!$("#vModal").hidden && $("#mScript")) scriptShow(id); }, 1500); return;
+  }
+  const last = r.scripts[r.scripts.length - 1];
+  const btn = r.has_profile
+    ? `<button class="btn ${last ? "ghost" : "primary"} sm" data-a="script">✍️ ${last ? "Viết bản khác" : "Viết kịch bản cho kênh tôi"}</button>
+       <span class="muted grow">${esc((r.models || {})[r.model] || r.model)} · có tính phí · ${last ? "đã có " + r.scripts.length + " bản trong sổ Ý tưởng" : "lưu vào sổ Ý tưởng"}</span>`
+    : `<span class="muted grow">Điền <b>Cài đặt → Kênh của tôi</b> trước (dán link kênh, bấm “Lấy từ kênh”).</span>`;
+  box.innerHTML = (j.error ? `<div style="color:var(--err);margin-bottom:6px">${esc(j.error)}</div>` : "") +
+    `<div class="row">${btn}</div>` + (last ? `<div class="aimd" style="margin-top:8px">${mdHtml(last.note)}</div>` : "");
+}
+async function scriptRun(id) {
+  const r = await call("v_script_start", id);
+  if (!r.ok) return toast(r.error || "Không bắt đầu được", 5000);
+  scriptShow(id);
 }
 async function aiRun(id, force) {
   if (force && !confirm("Phân tích lại sẽ gọi Claude thêm một lần (có tính phí). Tiếp tục?")) return;
@@ -554,6 +591,7 @@ async function openDetail(id) {
           <textarea id="miNote" class="input" style="margin-top:6px;min-height:60px" placeholder="Ghi chú: hook, cách quay, điểm muốn học…"></textarea>
           <div class="row end" style="margin-top:6px"><button class="btn primary sm" data-a="iadd">Lưu ý tưởng</button></div></div>
         <div class="msec"><h4>🤖 Phân tích AI <small class="muted">(vì sao viral + 3 ý tưởng)</small></h4><div id="mAi"><span class="muted">Đang xem…</span></div></div>
+        <div class="msec"><h4>✍️ Kịch bản cho kênh tôi <small class="muted">(góc kể, 5 tiêu đề, kịch bản theo giây, mô tả)</small></h4><div id="mScript"><span class="muted">Đang xem…</span></div></div>
         <div class="msec" ${yt ? "hidden" : ""}><h4>💬 Bình luận ${s.comments ? "(" + num(s.comments) + ")" : ""}</h4>
           <div class="row"><button class="btn ghost sm" data-a="cload">Tải bình luận</button>
             <div class="seg" id="cSort"><button data-v="hot" class="on">🔥 Nổi bật</button><button data-v="likes">♥ Nhiều like</button></div></div>
@@ -565,7 +603,7 @@ async function openDetail(id) {
       `<div class="muted">• ${IDEA_LABEL[i.status]} · <b style="color:var(--text)">${esc(i.title)}</b>${i.note ? " — " + esc(i.note.slice(0, 120)) : ""}</div>`).join("")
     : `<div class="muted">Chưa có ý tưởng nào.</div>`;
   renderIdeas(r.ideas || []);
-  aiShow(id);
+  aiShow(id); scriptShow(id);
   const renderC = () => {
     const by = $("#cSort .on").dataset.v;
     const list = by === "likes" ? [...C.items].sort((a, b) => b.likes - a.likes) : C.items;
@@ -588,6 +626,7 @@ async function openDetail(id) {
     else if (a === "dl") queue([v.url]);
     else if (a === "open") call("open_url", v.url);
     else if (a === "ai" || a === "ai2") aiRun(id, a === "ai2");
+    else if (a === "script") scriptRun(id);
     else if (a === "aiidea") {
       const t = e.target.closest("[data-t]").dataset.t;
       await call("v_idea_add", t, "Từ phân tích AI", id, "idea");

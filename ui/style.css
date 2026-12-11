@@ -152,6 +152,9 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent2); }
 .vviews { margin-top: 12px; }
 .tscroll { overflow-x: auto; }
+.mdt { border-collapse: collapse; margin: 6px 0; font-size: 12.5px; width: 100%; }
+.mdt td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+.mdt tr:first-child td { color: var(--muted); font-weight: 600; }
 .rbar { display: inline-block; width: 90px; height: 8px; background: var(--line); border-radius: 4px; vertical-align: middle; overflow: hidden; }
 .rbar i { display: block; height: 100%; background: var(--accent); }
 .btv { margin: 10px 0 4px; padding: 10px 12px; background: var(--card); border-radius: 8px; }
@@ -209,3 +212,4 @@ textarea.input { min-height: 90px; resize: vertical; font-family: inherit; }
 .aimd li { margin: 2px 0; }
 #vView { flex-wrap: wrap; }
 #vView button { white-space: nowrap; }
+.aimd hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }

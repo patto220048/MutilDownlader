@@ -502,3 +502,37 @@ def test_score_formula_2_moves_old_default_threshold(tmp_path, monkeypatch):
     s2 = st.Store(tmp_path / "b.db")
     s2._exec("INSERT OR REPLACE INTO settings VALUES ('tg_min_score', '90')")  # a custom value is kept
     assert s2.settings()["tg_min_score"] == 90
+
+
+def test_script_uses_profile_and_saved_analysis_and_saves_idea(vdb, monkeypatch):
+    from types import SimpleNamespace as NS
+    from viral import ai, media, script
+    con = vdb.connect()
+    vdb.save_web_item(con, _item("888888", 5000, 1_700_000_000, tag="rubik"), "rubik", "rubik", "2026-12-01T00:00:00Z")
+    con.execute("INSERT INTO ai_analyses VALUES ('888888','2026-12-01','m',1,6,'lời gốc','## 🎯 Vì sao viral\nbẻ góc',1,1,0.01)")
+    con.commit()
+    reqs = []
+    md = "## Góc kể chuyện\nx\n## Tiêu đề\n1. **Gài Bẫy Rubik Và Cái Kết**\n2. Khác\n## Kịch bản\n| Giây | Hình | Chữ |\n|---|---|---|\n| 0–2 | a | b |"
+
+    def create(**kw):
+        reqs.append(kw)
+        return NS(stop_reason="end_turn", model=kw["model"], content=[NS(type="text", text=md)],
+                  usage=NS(input_tokens=2000, output_tokens=800, cache_read_input_tokens=0, cache_creation_input_tokens=0))
+    monkeypatch.setattr(ai, "_client", lambda s: NS(beta=NS(messages=NS(create=create))))
+    monkeypatch.setattr(media, "fetch_preview", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no frames needed")))
+    monkeypatch.setattr(ai, "transcript", lambda url, proxy="": "")
+    import pytest
+    with pytest.raises(RuntimeError):
+        script.write("888888", {"my_channel": ""}, log=lambda *_: None)
+    s = {"my_channel": "Kênh Rubik 16 giây, hashtag #phatdochoi", "script_model": "claude-haiku-5-5", "script_seconds": 16}
+    r = script.write("888888", s, log=lambda *_: None)
+    req = reqs[0]
+    assert req["model"] == "claude-haiku-5-5" and "fallbacks" not in req
+    text = req["messages"][0]["content"][-1]["text"]
+    assert "#phatdochoi" in text and "16 giây" in text and "bẻ góc" in text and "lời gốc" in text
+    assert len(req["messages"][0]["content"]) == 1  # analysis saved: no images sent
+    assert r["title"] == "Gài Bẫy Rubik Và Cái Kết"
+    got = script.for_video("888888")
+    assert len(got) == 1 and got[0]["title"] == r["title"] and "| 0–2 |" in got[0]["note"]
+    assert script._clean("mail a@b.com xem https://x.y ok") == "mail  xem  ok"
+    assert script._secs("PT1M5S") == 65 and script._secs("PT16S") == 16

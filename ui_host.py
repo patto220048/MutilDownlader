@@ -427,6 +427,42 @@ class Api:
         threading.Thread(target=work, daemon=True).start()
         return {"ok": True}
 
+    def v_script_get(self, video_id: str) -> dict:
+        from viral import script
+        job = (self.__dict__.setdefault("_script", {})).get(str(video_id)) or {}
+        s = self._mgr.settings
+        return {"ok": True, "scripts": script.for_video(str(video_id)), "job": dict(job),
+                "has_profile": bool((s.get("my_channel") or "").strip()),
+                "model": s.get("script_model") or s.get("ai_model") or "claude-opus-5-5", "models": script.ai.MODELS}
+
+    def v_script_start(self, video_id: str) -> dict:
+        from viral import script
+        jobs = self.__dict__.setdefault("_script", {})
+        vid = str(video_id)
+        if (jobs.get(vid) or {}).get("running"):
+            return {"ok": True}
+        job = jobs[vid] = {"running": True, "msg": "Bắt đầu…", "error": ""}
+        s = dict(self._mgr.settings)
+
+        def work():
+            try:
+                script.write(vid, s, log=lambda m: job.update(msg=m))
+            except Exception as e:  # noqa: BLE001
+                job["error"] = str(e) or type(e).__name__
+            finally:
+                job["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"ok": True}
+
+    def v_channel_profile(self, url: str) -> dict:
+        from viral import script
+        try:
+            r = script.channel_profile(self._mgr.settings, url or "")
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, **r}
+
     def v_backtest(self, start: bool = False) -> dict:
         """The last backtest result + the running job's state; start=True launches a new run."""
         from viral import backtest

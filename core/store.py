@@ -60,6 +60,11 @@ DEFAULT_SETTINGS = {
     "tg_alerts": True,            # hot-video alerts after each pass (once a chat is linked)
     "tg_min_score": 96,           # Viral Score formula 2 (2026-12-12); was 85 under formula 1
     "score_formula": 2,
+    # GĐ 8 — scripts for the user's own channel
+    "my_channel_url": "",
+    "my_channel": "",             # profile text given to Claude (editable; "Lấy từ kênh" fills it)
+    "script_seconds": 0,          # 0 = as in the profile
+    "script_model": "",           # "" = same model as the analysis
     "tg_max_age_h": 24,
     "tg_accel_only": False,
     "tg_followed_only": False,

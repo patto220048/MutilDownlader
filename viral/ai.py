@@ -161,46 +161,47 @@ def _client(s: dict):
                             "(hoặc đăng nhập bằng `ant auth login`).") from e
 
 
-def analyze(video_id: str, s: dict, force: bool = False, log=print) -> dict:
-    """Run (or return the saved) analysis for one video."""
-    import anthropic
+def gather(video_id: str, s: dict, log=print, with_frames: bool = True) -> tuple[list, int, str, dict]:
+    """Frames (or the cover) as image blocks, the transcript, and the video row."""
     from engines.base import find_ffmpeg
     from viral import media
 
-    if not force and (old := saved(video_id)):
-        return old
-    client = _client(s)  # fail before spending time on frames
-    model = s.get("ai_model") or "claude-opus-5-5"
     v = _video_row(video_id)
     proxy = s.get("proxy", "")
     content: list[dict] = []
-    log("Đang lấy video…")
-    try:
-        path = media.fetch_preview(video_id, v["url"], proxy)
-    except Exception as e:  # noqa: BLE001 — fall back to the cover image
-        log(f"Không tải được video ({e}), dùng ảnh bìa.")
-        path = None
-    ffmpeg = find_ffmpeg(s.get("ffmpeg_path", ""))
-    if path and ffmpeg:
-        log("Đang cắt khung hình…")
-        for jpg in frames(str(path), (v.get("duration_ms") or 15000) / 1000, int(s.get("ai_frames") or 6), ffmpeg):
-            content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                                        "data": base64.standard_b64encode(jpg).decode()}})
+    if with_frames:
+        log("Đang lấy video…")
+        try:
+            path = media.fetch_preview(video_id, v["url"], proxy)
+        except Exception as e:  # noqa: BLE001 — fall back to the cover image
+            log(f"Không tải được video ({e}), dùng ảnh bìa.")
+            path = None
+        ffmpeg = find_ffmpeg(s.get("ffmpeg_path", ""))
+        if path and ffmpeg:
+            log("Đang cắt khung hình…")
+            for jpg in frames(str(path), (v.get("duration_ms") or 15000) / 1000, int(s.get("ai_frames") or 6), ffmpeg):
+                content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                            "data": base64.standard_b64encode(jpg).decode()}})
+        if not content and v.get("cover_url"):
+            content.append({"type": "image", "source": {"type": "url", "url": v["cover_url"]}})
     n_frames = len(content)
-    if not content and v.get("cover_url"):
-        content.append({"type": "image", "source": {"type": "url", "url": v["cover_url"]}})
-        n_frames = 1
     log("Đang lấy phụ đề…")
     text = transcript(v["url"], proxy)
-    content.append({"type": "text", "text": _facts(v, text, n_frames)})
+    return content, n_frames, text, v
+
+
+def call(client, model: str, system: str, content: list, s: dict, log=print, max_tokens: int = 16000) -> dict:
+    """One Claude request; content ends with the text block. Returns text, model, tokens, cost, images_dropped."""
+    import anthropic
 
     log(f"Đang gửi cho Claude ({MODELS.get(model, model)})…")
-    req = dict(model=model, max_tokens=16000, system=SYSTEM,
+    req = dict(model=model, max_tokens=max_tokens, system=system,
                output_config={"effort": s.get("ai_effort") or "medium"},
                messages=[{"role": "user", "content": content}])
     if model not in NO_FALLBACK:
         # on a safety decline the API re-runs the request on a suitable model inside the same call
         req.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    dropped = False
     try:
         resp = client.beta.messages.create(**req)
     except anthropic.AuthenticationError as e:
@@ -213,7 +214,7 @@ def analyze(video_id: str, s: dict, force: bool = False, log=print) -> dict:
         # an expired cover URL: retry with text only
         req["messages"] = [{"role": "user", "content": [content[-1]]}]
         resp = client.beta.messages.create(**req)
-        n_frames = 0
+        dropped = True
     except anthropic.RateLimitError as e:
         raise DownloadError("Claude đang giới hạn số lượt gọi, thử lại sau ít phút.") from e
     except anthropic.APIStatusError as e:
@@ -226,20 +227,34 @@ def analyze(video_id: str, s: dict, force: bool = False, log=print) -> dict:
         raise NoCredentials("Chưa có key Claude API: dán key trong Cài đặt → Săn viral "
                             "(hoặc đăng nhập bằng `ant auth login`).") from e
     if resp.stop_reason == "refusal":
-        raise DownloadError("Claude từ chối phân tích video này.")
+        raise DownloadError("Claude từ chối xử lý video này.")
     out = "\n".join(b.text for b in resp.content if b.type == "text").strip()
     if resp.stop_reason == "max_tokens":
         out += "\n\n_(Kết quả bị cắt vì quá dài.)_"
     u = resp.usage
     pin, pout = PRICES.get(resp.model, PRICES.get(model, (4.0, 20.0)))
     in_tok = (u.input_tokens or 0) + (u.cache_read_input_tokens or 0) + (u.cache_creation_input_tokens or 0)
-    cost = (in_tok * pin + (u.output_tokens or 0) * pout) / 1e6
-    row = {"video_id": video_id, "created_at": db.now_iso(), "model": resp.model, "has_transcript": int(bool(text)),
-           "frames": n_frames, "transcript": text, "result_md": out, "input_tokens": in_tok,
-           "output_tokens": u.output_tokens or 0, "cost_usd": round(cost, 4)}
+    out_tok = u.output_tokens or 0
+    cost = (in_tok * pin + out_tok * pout) / 1e6
+    log(f"Xong · {in_tok:,} token vào / {out_tok:,} token ra · ≈ ${cost:.3f}")
+    return {"text": out, "model": resp.model, "input_tokens": in_tok, "output_tokens": out_tok,
+            "cost_usd": round(cost, 4), "images_dropped": dropped}
+
+
+def analyze(video_id: str, s: dict, force: bool = False, log=print) -> dict:
+    """Run (or return the saved) analysis for one video."""
+    if not force and (old := saved(video_id)):
+        return old
+    client = _client(s)  # fail before spending time on frames
+    model = s.get("ai_model") or "claude-opus-5-5"
+    content, n_frames, text, v = gather(video_id, s, log)
+    content.append({"type": "text", "text": _facts(v, text, n_frames)})
+    r = call(client, model, SYSTEM, content, s, log)
+    row = {"video_id": video_id, "created_at": db.now_iso(), "model": r["model"], "has_transcript": int(bool(text)),
+           "frames": 0 if r["images_dropped"] else n_frames, "transcript": text, "result_md": r["text"],
+           "input_tokens": r["input_tokens"], "output_tokens": r["output_tokens"], "cost_usd": r["cost_usd"]}
     con = db.connect()
     con.execute("INSERT OR REPLACE INTO ai_analyses VALUES (:video_id,:created_at,:model,:has_transcript,:frames,"
                 ":transcript,:result_md,:input_tokens,:output_tokens,:cost_usd)", row)
     con.commit()
-    log(f"Xong · {in_tok:,} token vào / {row['output_tokens']:,} token ra · ≈ ${cost:.3f}")
     return row
