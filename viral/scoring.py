@@ -40,13 +40,15 @@ def pct_rank(values: list) -> list:
     return out
 
 
-def _load(con, now: float):
-    """Per video: last snapshot, prev (>= MIN_GAP before last), prev2 (>= MIN_GAP before prev)."""
+def _load(con, now: float, as_of: bool = False):
+    """Per video: last snapshot, prev (>= MIN_GAP before last), prev2 (>= MIN_GAP before prev).
+    as_of=True uses only snapshots taken up to `now` (scoring the past, for the backtest)."""
     gap = MIN_GAP_HOURS * 3600
     per: dict[str, list] = defaultdict(list)
+    cut = db.ts_iso(now) if as_of else "9999"
     for vid, at, v, l, c, s, sv in con.execute(
             "SELECT video_id, captured_at, views, likes, comments, shares, saves FROM snapshots "
-            "ORDER BY video_id, captured_at"):
+            "WHERE captured_at <= ? ORDER BY video_id, captured_at", (cut,)):
         if v is not None:  # a snapshot without a view count (API returned empty stats) carries no signal
             per[vid].append((at, v, l, c, s, sv))
     rows = []
@@ -140,10 +142,10 @@ def _combine(group: list[dict], fresh_key="freshness") -> list:
     return out
 
 
-def compute(now: float | None = None) -> list[dict]:
+def compute(now: float | None = None, as_of: bool = False) -> list[dict]:
     now = now or time.time()
     con = db.connect()
-    rows = _load(con, now)
+    rows = _load(con, now, as_of)
     for r in rows:
         _features(r, now)
     by_platform: dict[str, list] = defaultdict(list)

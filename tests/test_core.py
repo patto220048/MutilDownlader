@@ -465,3 +465,27 @@ def test_scoring_skips_snapshot_without_views(tmp_path, monkeypatch):
     con.commit()
     rows = scoring.compute(db.iso_ts("2026-12-11T01:00:00Z"))
     assert rows and rows[0]["views"] == 2000
+
+
+def test_backtest_scores_the_past_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    from viral import db, backtest, scoring
+    con = db.connect()
+    t0 = db.iso_ts("2026-12-01T00:00:00Z")
+    H = 3600
+    for i in range(30):  # video i grows at i*100 view/h; the fast ones keep growing fast
+        vid = f"bt{i}"
+        con.execute("INSERT INTO videos(id, platform, created_at) VALUES(?,?,?)", (vid, "tiktok", db.ts_iso(t0)))
+        for h in (6, 18, 30, 84):
+            con.execute("INSERT INTO snapshots(video_id, captured_at, views) VALUES(?,?,?)",
+                        (vid, db.ts_iso(t0 + h * H), i * 100 * h))
+    con.commit()
+    # as_of ignores later snapshots
+    past = {r["id"]: r for r in scoring.compute(t0 + 31 * H, as_of=True)}
+    assert past["bt5"]["views"] == 5 * 100 * 30
+    res = backtest.run()
+    d = res["platforms"]["tiktok"]
+    assert d["n"] >= 30
+    vel = next(f for f in d["features"] if f["key"] == "velocity")
+    assert vel["rho"] > 0.9
+    assert backtest.cached()["n"] == res["n"]

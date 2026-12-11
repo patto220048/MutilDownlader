@@ -698,6 +698,41 @@ function renderView() {
   if (V.view === "sound" || V.view === "tag") return renderTrends(V.view);
   if (V.view === "rank") return renderLeaders();
   if (V.view === "ideas") return renderIdeas();
+  if (V.view === "acc") return renderAccuracy();
+}
+
+const rhoText = r => r == null ? "–" : r >= 0.6 ? "mạnh" : r >= 0.4 ? "khá" : r >= 0.2 ? "yếu" : "gần như không";
+const rhoBar = r => r == null ? "–" : `<span class="rbar"><i style="width:${Math.max(0, Math.round(r * 100))}%"></i></span> ${r.toFixed(2)}`;
+const pct = x => x == null ? "–" : Math.round(x * 100) + "%";
+async function renderAccuracy(poll) {
+  const box = $("#vpOther");
+  const r = await call("v_backtest", false);
+  if (V.view !== "acc") return;
+  const job = r.job, res = r.result, minScore = +((S.settings || {}).tg_min_score ?? 85);
+  let html = `<div class="card" style="margin-top:12px"><div class="row"><b class="grow">🎯 Viral Score có đoán đúng không?</b>
+      <span class="muted" id="btMsg">${job.running ? esc(job.msg) : job.error ? "✗ " + esc(job.error) : res ? "Lần chấm gần nhất: " + esc(hm(Date.parse(res.at) / 1000)) : ""}</span>
+      <button class="btn ${res ? "ghost" : "primary"} sm" id="btRun" ${job.running ? "disabled" : ""}>${job.running ? "Đang chấm…" : res ? "Chấm lại" : "Chấm ngay"}</button></div>
+    <div class="muted" style="margin-top:6px">Tính lại điểm của từng video <b>chỉ bằng số liệu có tới lúc đó</b> (mỗi 12 giờ, video ≤ 7 ngày tuổi), rồi so với số view nó thật sự tăng thêm trong <b>48 giờ sau</b>. Không gọi TikTok, không tốn tiền; mất khoảng 15–30 giây.</div></div>`;
+  for (const [plat, d] of Object.entries(res?.platforms || {})) {
+    const sc = d.features.find(f => f.key === "score"), best = [...d.features].sort((a, b) => (b.rho ?? -1) - (a.rho ?? -1))[0];
+    const rows = d.thresholds.map(t => `<tr class="${t.t === minScore ? "cur" : ""}"><td>≥ ${t.t}${t.t === minScore ? " <small class='muted'>(Telegram đang dùng)</small>" : ""}</td>
+      <td class="n">${t.per_day}</td><td class="n">${pct(t.precision)}</td><td class="n">${pct(t.recall)}</td><td class="n">${t.lift != null ? "×" + t.lift : "–"}</td></tr>`).join("");
+    html += `<div class="card" style="margin-top:12px"><b>${plat === "youtube" ? "YouTube" : "TikTok"}</b>
+      <span class="muted"> · ${d.n} video có kết quả · ${d.days} ngày dữ liệu · "bùng" = top 20% tăng view (≥ ${num(d.hit_min)} view / 48 giờ)</span>
+      <div class="btv">Điểm càng cao thì 48 giờ sau càng tăng nhiều view: tương quan <b>${rhoText(sc.rho)}</b> (${sc.rho ?? "–"}).
+        Trong 100 video bất kỳ có ${Math.round(d.base_rate * 100)} video "bùng".
+        ${best.key !== "score" ? `<br>⚠️ Riêng chỉ số <b>${esc(best.label)}</b> đoán đúng hơn cả Viral Score (${best.rho}).` : ""}</div>
+      <h4>Theo nhóm điểm</h4><div class="tscroll"><table class="ttable"><thead><tr><th>Điểm lúc đó</th><th class="n">Số video</th><th class="n">View tăng 48 giờ (trung vị)</th><th class="n">Tỉ lệ "bùng"</th></tr></thead><tbody>
+        ${d.buckets.map(b => `<tr><td>${b.label}</td><td class="n">${b.n}</td><td class="n">${b.median_gain != null ? num(Math.round(b.median_gain)) : "–"}</td><td class="n">${pct(b.hit_rate)}</td></tr>`).join("")}</tbody></table></div>
+      <h4>Chọn ngưỡng cảnh báo</h4><div class="tscroll"><table class="ttable"><thead><tr><th>Ngưỡng điểm</th><th class="n">Video / ngày</th><th class="n">Trúng (bùng thật)</th><th class="n">Bắt được (trên tổng số bùng)</th><th class="n">So với chọn ngẫu nhiên</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <h4>Chỉ số nào đoán đúng nhất</h4><div class="tscroll"><table class="ttable"><thead><tr><th>Chỉ số</th><th>Với số view tăng thêm</th><th>Với mức tăng theo tỉ lệ <small class="muted">(video nhỏ bật lên)</small></th></tr></thead><tbody>
+        ${d.features.map(f => `<tr><td>${esc(f.label)}</td><td>${rhoBar(f.rho)}</td><td>${rhoBar(f.rho_rel)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="muted" style="margin-top:8px">Lưu ý: app chụp lại chủ yếu video điểm cao, nên video điểm thấp có ít kết quả hơn. Số liệu sẽ chắc hơn khi dữ liệu dài thêm.</div></div>`;
+  }
+  if (res && !Object.keys(res.platforms).length) html += `<div class="card muted" style="margin-top:12px">Chưa đủ dữ liệu: cần video được chụp lại 36–72 giờ sau lần đầu.</div>`;
+  box.innerHTML = html;
+  $("#btRun").onclick = async () => { await call("v_backtest", true); renderAccuracy(true); };
+  if (job.running) setTimeout(() => V.view === "acc" && renderAccuracy(true), 1500);
 }
 const thumb = (url, cls = "ph") => url ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(url)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${cls}'}))">` : `<div class="${cls}"></div>`;
 const spark = d => { const m = Math.max(1, ...d); return `<span class="spark" title="Video mới mỗi ngày (7 ngày, cũ → mới): ${d.join(", ")}">${d.map(x => `<i style="height:${Math.max(1, Math.round(22 * x / m))}px"></i>`).join("")}</span>`; };

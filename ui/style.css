@@ -151,7 +151,12 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .whead { font-weight: 600; margin-top: 10px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent2); }
 .vviews { margin-top: 12px; }
-.tscroll { overflow-x: auto; }  /* a wide table scrolls inside its card, never the whole page */
+.tscroll { overflow-x: auto; }
+.rbar { display: inline-block; width: 90px; height: 8px; background: var(--line); border-radius: 4px; vertical-align: middle; overflow: hidden; }
+.rbar i { display: block; height: 100%; background: var(--accent); }
+.btv { margin: 10px 0 4px; padding: 10px 12px; background: var(--card); border-radius: 8px; }
+.ttable tr.cur td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#vpOther h4 { margin: 14px 0 4px; font-size: 13px; }  /* a wide table scrolls inside its card, never the whole page */
 .ttable { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ttable tr.texp > td { max-width: 1px; }  /* the video strip takes the table's width instead of widening it */
 .ttable tr.texp .mini { overflow-x: auto; }
@@ -202,3 +207,5 @@ textarea.input { min-height: 90px; resize: vertical; font-family: inherit; }
 .aimd p { margin: 4px 0; }
 .aimd ul, .aimd ol { margin: 4px 0 4px 20px; padding: 0; }
 .aimd li { margin: 2px 0; }
+#vView { flex-wrap: wrap; }
+#vView button { white-space: nowrap; }

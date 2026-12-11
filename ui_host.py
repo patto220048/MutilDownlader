@@ -427,6 +427,24 @@ class Api:
         threading.Thread(target=work, daemon=True).start()
         return {"ok": True}
 
+    def v_backtest(self, start: bool = False) -> dict:
+        """The last backtest result + the running job's state; start=True launches a new run."""
+        from viral import backtest
+        job = self.__dict__.setdefault("_bt", {"running": False, "msg": "", "error": ""})
+        if start and not job["running"]:
+            job.update(running=True, msg="Bắt đầu…", error="")
+
+            def work():
+                try:
+                    backtest.run(lambda i, n: job.update(msg=f"Chấm lại mốc {i + 1}/{n}"))
+                except Exception as e:  # noqa: BLE001
+                    job["error"] = str(e) or type(e).__name__
+                finally:
+                    job["running"] = False
+
+            threading.Thread(target=work, daemon=True).start()
+        return {"ok": True, "job": dict(job), "result": backtest.cached()}
+
     def open_url(self, url: str):
         if isinstance(url, str) and url.startswith(("https://www.tiktok.com/", "https://www.youtube.com/")):
             webbrowser.open(url)
