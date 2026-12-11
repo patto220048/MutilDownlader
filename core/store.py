@@ -92,6 +92,66 @@ CREATE TABLE IF NOT EXISTS history (
 """
 
 
+# Keys may live in a .env file in the data folder (a rebuild of the exe never touches it).
+# A value there is used while the matching field in Settings is left empty.
+ENV_KEYS = {
+    "TELEGRAM_BOT_TOKEN": "tg_token",
+    "TELEGRAM_CHAT_ID": "tg_chat",
+    "YOUTUBE_API_KEY": "yt_key",
+    "ANTHROPIC_API_KEY": "ai_key",
+    "TIKTOK_COOKIE": "tiktok_cookie",
+}
+ENV_TEMPLATE = """# MutilDownlader — key cho tab Săn viral. Dán giá trị ngay sau dấu =, không cần ngoặc kép.
+# Lưu file rồi mở lại app (hoặc bấm Lưu trong Cài đặt). Ô tương ứng trong Cài đặt phải để trống.
+# File này chỉ nằm trên máy bạn; đừng gửi nó cho ai.
+
+# Telegram: nhắn @BotFather -> /newbot -> token. Mở bot, bấm Start, rồi bấm "Kết nối & gửi thử"
+# trong Cài đặt để app tự tìm chat id (hoặc tự điền TELEGRAM_CHAT_ID nếu đã biết).
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+
+# YouTube Data API v3 (Google Cloud Console -> Credentials -> API key), miễn phí 10.000 đơn vị/ngày
+YOUTUBE_API_KEY=
+
+# Claude API (console.anthropic.com -> API Keys), tính phí theo lượt phân tích
+ANTHROPIC_API_KEY=
+
+# Cookie TikTok khi đã đăng nhập (tuỳ chọn; đang dán trong Cài đặt thì bỏ trống ở đây)
+TIKTOK_COOKIE=
+"""
+
+
+def env_path() -> Path:
+    return data_dir() / ".env"
+
+
+def ensure_env() -> Path:
+    p = env_path()
+    if not p.exists():
+        p.write_text(ENV_TEMPLATE, encoding="utf-8")
+    return p
+
+
+def read_env() -> dict[str, str]:
+    out: dict[str, str] = {}
+    try:
+        text = env_path().read_text(encoding="utf-8-sig")
+    except OSError:
+        return out
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip().removeprefix("export ").strip()
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        if v:
+            out[k] = v
+    return out
+
+
 class Store:
     def __init__(self, path: Path | None = None):
         self.path = path or data_dir() / "data.db"
@@ -119,6 +179,12 @@ class Store:
                 s[r["key"]] = json.loads(r["value"])
             except ValueError:
                 pass
+        env = read_env()
+        s["_env"] = []  # names filled from .env (shown as such in Settings; never saved to the database)
+        for name, key in ENV_KEYS.items():
+            if env.get(name) and not s.get(key):
+                s[key] = env[name]
+                s["_env"].append(key)
         return s
 
     def save_settings(self, values: dict) -> dict:

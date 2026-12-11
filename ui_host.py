@@ -345,11 +345,13 @@ class Api:
     def v_tg_setup(self, token: str) -> dict:
         from viral import notify
         def go():
+            tok = (token or "").strip() or self._mgr.store.settings().get("tg_token", "")
             try:
-                r = notify.setup(token or "")
+                r = notify.setup(tok)
             except notify.TgError as e:
                 return {"ok": False, "error": str(e)}
-            self._mgr.store.save_settings({"tg_token": (token or "").strip(), "tg_chat": r["chat"]})
+            # a token typed in Settings is saved there; one from .env stays only in .env
+            self._mgr.store.save_settings({"tg_chat": r["chat"], **({"tg_token": tok} if (token or "").strip() else {})})
             self._mgr.apply_settings(self._mgr.store.settings())
             return r
         return self._viral_call(go)
@@ -372,6 +374,15 @@ class Api:
                 return {"ok": False, "error": str(e)}
             return {}
         return self._viral_call(go)
+
+    def open_env(self) -> dict:
+        from core.store import ensure_env
+        p = ensure_env()
+        try:
+            os.startfile(str(p))  # Notepad / the default editor for .env
+        except OSError:
+            subprocess.Popen(["notepad.exe", str(p)])
+        return {"ok": True, "path": str(p)}
 
     def v_yt_status(self) -> dict:
         from viral import db as vdb, youtube

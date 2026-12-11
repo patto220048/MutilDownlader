@@ -194,8 +194,11 @@ async function loadHistory() {
 // ---------- settings ----------
 const form = $("#settings");
 function fillSettings(s) {
+  const env = new Set(s._env || []);
   for (const el of form.elements) {
     if (!el.name || !(el.name in s)) continue;
+    if (env.has(el.name)) { el.value = ""; el.placeholder = "✓ đang lấy từ file .env"; continue; }
+    if ((el.placeholder || "").startsWith("✓ đang lấy")) el.placeholder = "";
     if (el.type === "checkbox") el.checked = !!s[el.name]; else el.value = s[el.name];
   }
 }
@@ -213,7 +216,7 @@ function setFfmpeg(ok) {
 }
 $("#btnSave").onclick = async () => {
   const r = await call("save_settings", readSettings());
-  S.settings = r.settings; setFfmpeg(r.ffmpeg); tgStateText();
+  S.settings = r.settings; setFfmpeg(r.ffmpeg); fillSettings(r.settings); tgStateText();
   $("#saved").textContent = "Đã lưu ✓"; setTimeout(() => ($("#saved").textContent = ""), 2000);
 };
 $("#pickDir").onclick = async () => {
@@ -225,11 +228,12 @@ function tgStateText() {
   $("#tgState").textContent = s.tg_token && s.tg_chat ? "✓ Đã kết nối Telegram (chat " + s.tg_chat + ")" : "Chưa kết nối.";
 }
 $("#tgSetup").onclick = async () => {
-  const tok = $("#tgToken").value.trim(); if (!tok) return toast("Dán token bot trước");
+  const tok = $("#tgToken").value.trim();
+  if (!tok && !(S.settings || {}).tg_token) return toast("Dán token bot (vào ô này hoặc file .env) trước");
   $("#tgState").textContent = "Đang kết nối…";
   const r = await call("v_tg_setup", tok);
   if (!r.ok) { $("#tgState").textContent = "✗ " + r.error; return; }
-  S.settings = { ...S.settings, tg_token: tok, tg_chat: r.chat };
+  S.settings = { ...S.settings, tg_token: tok || S.settings.tg_token, tg_chat: r.chat };
   tgStateText(); toast(`Đã kết nối @${r.bot} với ${r.name || "bạn"} — kiểm tra Telegram`);
 };
 for (const [btn, what] of [["#tgHot", "hot"], ["#tgDigest", "digest"]]) $(btn).onclick = async () => {
@@ -241,10 +245,15 @@ async function ytStateText() {
     ((S.settings || {}).yt_key ? "" : " · chưa có key");
 }
 $("#ytTest").onclick = async () => {
-  const k = $("#ytKey").value.trim(); if (!k) return toast("Dán API key trước");
+  const k = $("#ytKey").value.trim();
+  if (!k && !(S.settings || {}).yt_key) return toast("Dán API key (vào ô này hoặc file .env) trước");
   $("#ytState").textContent = "Đang kiểm tra…";
   const r = await call("v_yt_test", k);
   $("#ytState").textContent = r.ok ? `✓ Key dùng được: bảng thịnh hành có ${r.shorts}/${r.total} Shorts. Bấm Lưu.` : "✗ " + r.error;
+};
+$("#openEnv").onclick = async () => {
+  const r = await call("open_env");
+  $("#envPath").textContent = r.path + " — sửa xong lưu file, rồi bấm Lưu ở dưới (hoặc mở lại app).";
 };
 $("#btnUpd").onclick = async () => {
   $("#updMsg").textContent = "Đang cập nhật…"; $("#btnUpd").disabled = true;

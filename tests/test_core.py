@@ -436,3 +436,19 @@ def test_ai_analyze_request_shape_and_saved_row(vdb, monkeypatch):
     ai.analyze("777777", {"ai_model": "claude-haiku-5-5"}, force=True, log=lambda *_: None)
     assert "fallbacks" not in reqs[1]  # Haiku 5.5 has no server-side fallback
     assert ai._vtt_text("WEBVTT\n\n1\n00:00.000 --> 00:01.000\n<c>xin</c> chào\n\n00:01.000 --> 00:02.000\nxin chào\nbạn") == "xin chào bạn"
+
+
+def test_env_file_fills_empty_settings_only(tmp_path, monkeypatch):
+    from core import store as st
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    p = st.ensure_env()
+    assert "TELEGRAM_BOT_TOKEN=" in p.read_text(encoding="utf-8")
+    p.write_text('# c\nTELEGRAM_BOT_TOKEN = "123:abc"\nYOUTUBE_API_KEY=AIzaX\nANTHROPIC_API_KEY=\n', encoding="utf-8")
+    s = st.Store(tmp_path / "d.db")
+    got = s.settings()
+    assert got["tg_token"] == "123:abc" and got["yt_key"] == "AIzaX" and got["ai_key"] == ""
+    assert sorted(got["_env"]) == ["tg_token", "yt_key"]
+    s.save_settings({**got, "tg_token": ""})  # Settings saves the empty field, never the .env value
+    assert s.settings()["tg_token"] == "123:abc"
+    s.save_settings({"yt_key": "typed"})  # a value typed in Settings wins
+    assert s.settings()["yt_key"] == "typed" and "yt_key" not in s.settings()["_env"]
