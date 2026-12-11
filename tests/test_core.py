@@ -452,3 +452,16 @@ def test_env_file_fills_empty_settings_only(tmp_path, monkeypatch):
     assert s.settings()["tg_token"] == "123:abc"
     s.save_settings({"yt_key": "typed"})  # a value typed in Settings wins
     assert s.settings()["yt_key"] == "typed" and "yt_key" not in s.settings()["_env"]
+
+
+def test_scoring_skips_snapshot_without_views(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    from viral import db, scoring
+    con = db.connect()
+    con.execute("INSERT INTO videos(id, platform, created_at) VALUES('v1','tiktok','2026-12-10T00:00:00Z')")
+    for at, v in [("2026-12-10T06:00:00Z", 100), ("2026-12-10T12:00:00Z", 500),
+                  ("2026-12-10T18:00:00Z", 2000), ("2026-12-11T00:00:00Z", None)]:
+        con.execute("INSERT INTO snapshots(video_id, captured_at, views) VALUES('v1',?,?)", (at, v))
+    con.commit()
+    rows = scoring.compute(db.iso_ts("2026-12-11T01:00:00Z"))
+    assert rows and rows[0]["views"] == 2000

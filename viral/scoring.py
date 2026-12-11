@@ -47,7 +47,8 @@ def _load(con, now: float):
     for vid, at, v, l, c, s, sv in con.execute(
             "SELECT video_id, captured_at, views, likes, comments, shares, saves FROM snapshots "
             "ORDER BY video_id, captured_at"):
-        per[vid].append((at, v, l, c, s, sv))
+        if v is not None:  # a snapshot without a view count (API returned empty stats) carries no signal
+            per[vid].append((at, v, l, c, s, sv))
     rows = []
     q = """SELECT v.id, v.platform, v.created_at, a.followers,
                   (SELECT group_concat(DISTINCT s.niche) FROM video_sources s WHERE s.video_id=v.id) AS niches
@@ -106,7 +107,7 @@ def _features(r: dict, now: float) -> None:
     r["outlier"] = views / max(float(r["followers"] or 0), MIN_FOLLOWERS) if views is not None else None
     r["freshness"] = math.exp(-math.log(2) * age_h / HALF_LIFE_H) if age_h else None
     r["age_h"] = age_h
-    has_accel = (measured and r["prev2_views"] is not None and r["prev2_t"] is not None
+    has_accel = (measured and r["velocity"] is not None and r["prev2_views"] is not None and r["prev2_t"] is not None
                  and r["prev_t"] - r["prev2_t"] > 0)
     if has_accel:
         v_before = max(0.0, (r["prev_views"] - r["prev2_views"]) / ((r["prev_t"] - r["prev2_t"]) / 3600))
