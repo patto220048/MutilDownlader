@@ -553,3 +553,27 @@ def test_listing_kinds_and_downloaded_flag(tmp_path, monkeypatch):
     s = st.Store(tmp_path / "h.db")
     s.add_history("youtube", "aaa", "u", "t", "", [])
     assert s.downloaded_ids("youtube", ["aaa", "bbb"]) == {"aaa"} and s.downloaded_ids("tiktok", ["aaa"]) == set()
+
+
+def test_mychannel_views_at_and_neighbour_comparison(vdb):
+    from viral import mychannel as mc
+    H = 3600
+    pub = 1_000_000.0
+    assert mc.views_at(pub, [(pub + 12 * H, 1200), (pub + 36 * H, 3600)], 24) == 2400
+    assert mc.views_at(pub, [(pub + 20 * H, 2000)], 24) is None            # nothing after 24 h yet
+    assert mc.views_at(pub, [(pub + 26 * H, 2600)], 24) == 2400            # from publish (0) to 26 h
+    assert mc.views_at(pub, [(pub + 80 * H, 8000)], 24) is None            # too far apart to say
+    con = vdb.connect()
+    now = __import__("time").time()
+    # a growing channel: views double every 5 videos; titles with "cái kết" do 3x their neighbours
+    for i in range(30):
+        base = 1000 * 2 ** (i / 5)
+        title = f"Video {i} Và Cái Kết" if i % 6 == 0 else f"Video {i} thường ngày"
+        con.execute("INSERT INTO my_videos VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (f"m{i}", "UCx", title, now - (40 - i) * 86400, 16, "", int(base * (3 if i % 6 == 0 else 1)), 0, 0, now))
+    con.commit()
+    r = mc.summary("UCx")
+    assert r["tracked"] == 30 and r["settled"] == 30
+    top = {p["phrase"]: p for p in r["top_phrases"]}
+    assert "và cái kết" in top and top["và cái kết"]["lift"] > 2
+    assert "thường ngày" not in top  # common to the rest: about the channel level, not a lift

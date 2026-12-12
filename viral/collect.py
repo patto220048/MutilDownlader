@@ -177,6 +177,12 @@ def run_once(opts: dict | None = None, log=print, settings: dict | None = None) 
             except Exception as e:  # noqa: BLE001
                 errors += 1
                 log(f"YouTube LỖI {e}")
+        if st.get("yt_key") and st.get("my_channel_url"):  # the user's own channel: ~2-4 quota units
+            from viral import mychannel
+            try:
+                mychannel.sync(st, log)
+            except Exception as e:  # noqa: BLE001 — never fails the pass
+                log(f"Kênh của tôi LỖI {e}")
         con.execute("UPDATE runs SET finished_at=?, videos_seen=?, errors=?, note=? WHERE id=?",
                     (db.now_iso(), len(seen) + refreshed, errors,
                      (note + " | " if note else "") + f"hashtag={len(seen)} refresh={refreshed}" + note_tr + note_yt,
@@ -185,7 +191,7 @@ def run_once(opts: dict | None = None, log=print, settings: dict | None = None) 
         try:
             scoring.refresh()
         finally:
-            _state(running=False, phase="", msg="", done=0, total=0)
+            _state(running=False, phase="", msg="", done=0, total=0, last_error="")  # a finished pass clears an old error
             db.unlock("collect")
     log(f"Xong: {len(seen)} video từ hashtag, {refreshed} video chụp lại, {errors} lỗi")
     if st.get("tg_token") and st.get("tg_chat"):

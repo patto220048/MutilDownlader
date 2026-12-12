@@ -483,6 +483,21 @@ class Api:
             return {"ok": False, "error": str(e)}
         return {"ok": True, **r}
 
+    def v_mychannel(self, sync: bool = False) -> dict:
+        from viral import mychannel
+        s = self._mgr.settings
+        if not (s.get("my_channel_url") or "").strip():
+            return {"ok": False, "need": "channel"}
+        err = ""
+        if sync:
+            if not s.get("yt_key"):
+                return {"ok": False, "need": "key"}
+            try:
+                mychannel.sync(s, log=lambda *_: None, force=True)
+            except Exception as e:  # noqa: BLE001
+                err = str(e) or type(e).__name__
+        return {"ok": True, "error": err, **mychannel.summary()}
+
     def v_backtest(self, start: bool = False) -> dict:
         """The last backtest result + the running job's state; start=True launches a new run."""
         from viral import backtest

@@ -152,6 +152,19 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent2); }
 .vviews { margin-top: 12px; }
 .tscroll { overflow-x: auto; }
+.mystats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+.mystats div { background: var(--card); border-radius: 8px; padding: 10px; }
+.mystats b { display: block; font-size: 20px; }
+.mystats span { color: var(--muted); font-size: 12px; }
+.mythumb { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; display: block; }
+.mytitle { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs { padding: 1px 6px; border-radius: 6px; background: var(--line); }
+.vs.hot { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.vs.ok { background: color-mix(in srgb, #2ecc71 22%, transparent); }
+.vs.low { color: var(--muted); }
+.phr { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip.up { border-color: color-mix(in srgb, #2ecc71 50%, transparent); }
+.chip.down { opacity: .75; }
 #listCard { margin-top: 14px; }
 .lfil { flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .llist { max-height: 460px; overflow: auto; margin-top: 8px; border-top: 1px solid var(--line); }

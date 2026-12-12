@@ -56,6 +56,12 @@ CREATE TABLE IF NOT EXISTS yt_state (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS ai_analyses (
     video_id TEXT PRIMARY KEY, created_at TEXT, model TEXT, has_transcript INTEGER, frames INTEGER,
     transcript TEXT, result_md TEXT, input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL);
+-- GĐ 9: the user's own channel (kept apart from the viral tables and their scores)
+CREATE TABLE IF NOT EXISTS my_videos (
+    id TEXT PRIMARY KEY, channel_id TEXT, title TEXT, published_ts REAL, duration INTEGER, thumb TEXT,
+    views INTEGER, likes INTEGER, comments INTEGER, updated_ts REAL);
+CREATE TABLE IF NOT EXISTS my_snaps (video_id TEXT, ts REAL, views INTEGER, likes INTEGER, comments INTEGER,
+    PRIMARY KEY (video_id, ts));
 CREATE INDEX IF NOT EXISTS idx_item_snap ON item_snapshots(kind, key, captured_at);
 CREATE INDEX IF NOT EXISTS idx_ideas_video ON ideas(video_id);
 CREATE INDEX IF NOT EXISTS idx_tags_tag ON video_tags(tag);

@@ -100,6 +100,25 @@ def _first_title(md: str) -> str:
     return ""
 
 
+def _channel_learnings() -> list[str]:
+    """Title phrases that did better / worse on the user's own channel (📈 Kênh tôi), if tracked."""
+    try:
+        from viral import mychannel
+        m = mychannel.summary()
+    except Exception:  # noqa: BLE001 — the script works without it
+        return []
+    up = [f"“{p['phrase']}” (×{p['lift']})" for p in m.get("top_phrases", [])[:8]]
+    down = [f"“{p['phrase']}”" for p in m.get("low_phrases", [])[:5]]
+    if not up and not down:
+        return []
+    out = ["Số liệu thật của kênh (so với các video đăng cùng thời):"]
+    if up:
+        out.append("Cụm từ trong tiêu đề thường được nhiều view hơn: " + ", ".join(up) + ".")
+    if down:
+        out.append("Cụm từ thường kém hơn: " + ", ".join(down) + ".")
+    return out
+
+
 def write(video_id: str, s: dict, log=print) -> dict:
     """Write a plan for one video and save it as an idea. Returns the idea row."""
     profile = (s.get("my_channel") or "").strip()
@@ -116,6 +135,7 @@ def write(video_id: str, s: dict, log=print) -> dict:
     parts = ["# Hồ sơ kênh của tôi", profile]
     if seconds:
         parts.append(f"Độ dài video cần làm: {seconds} giây.")
+    parts += _channel_learnings()
     facts = ai._facts(v, text, n_frames)
     if old:
         facts = re.sub(r"Khung hình:[^\n]*\n", "Khung hình: không gửi (xem phần phân tích bên dưới).\n", facts)

@@ -803,6 +803,51 @@ function renderView() {
   if (V.view === "rank") return renderLeaders();
   if (V.view === "ideas") return renderIdeas();
   if (V.view === "acc") return renderAccuracy();
+  if (V.view === "mine") return renderMine();
+}
+
+const vsBadge = (x, basis) => x == null ? "–" : `<span class="vs ${x >= 2 ? "hot" : x >= 1 ? "ok" : x < 0.5 ? "low" : ""}" title="so với mức thường của kênh (${esc(basis)})">×${x >= 10 ? Math.round(x) : x.toFixed(1)}${x >= 2 ? " 🔥" : ""}</span>`;
+const dt = ts => ts ? new Date(ts * 1000).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+async function renderMine(sync) {
+  const box = $("#vpOther");
+  if (sync) { const b = $("#myRun"); if (b) { b.disabled = true; b.textContent = "Đang cập nhật…"; } }
+  else box.innerHTML = `<div class="card muted" style="margin-top:12px">Đang tải…</div>`;
+  let r = await call("v_mychannel", !!sync);
+  if (V.view !== "mine") return;
+  if (!r.ok) {
+    box.innerHTML = `<div class="card" style="margin-top:12px">${r.need === "key" ? "Cần YouTube API key (Cài đặt → YouTube)." :
+      "Chưa đặt kênh: vào <b>Cài đặt → Kênh của tôi</b>, dán link kênh YouTube rồi bấm Lưu."}</div>`;
+    return;
+  }
+  if (!r.tracked && !sync) return renderMine(true);  // first visit: fetch right away
+  const vids = r.videos.slice(0, 60);
+  box.innerHTML = `<div class="card" style="margin-top:12px"><div class="row"><b class="grow">📈 Kênh của tôi</b>
+      <span class="muted">${r.synced ? "Cập nhật " + esc(dt(r.synced)) : ""}</span><button class="btn ghost sm" id="myRun">Cập nhật ngay</button></div>
+    ${r.error ? `<div style="color:var(--err);margin-top:6px">${esc(r.error)}</div>` : ""}
+    <div class="mystats">
+      <div><b>${r.week_count}</b><span>video 7 ngày qua</span></div>
+      <div><b>${num(r.week_views)}</b><span>view của các video đó</span></div>
+      <div><b>${r.median24 != null ? num(r.median24) : "–"}</b><span>view thường gặp sau 24 giờ${r.n24 ? ` (${r.n24} video)` : ""}</span></div>
+      <div><b>${r.median48 != null ? num(r.median48) : "–"}</b><span>sau 48 giờ${r.n48 ? ` (${r.n48} video)` : ""}</span></div>
+      <div><b>${r.median_total != null ? num(r.median_total) : "–"}</b><span>tổng view thường gặp (video ≥ 3 ngày)</span></div>
+    </div>
+    <div class="muted">App chụp số liệu các video đăng trong 14 ngày ở mỗi lượt thu thập tự động, nên cột 24 giờ / 48 giờ sẽ đầy dần với các video đăng từ hôm nay. “So với thường”: video mới so với mức 24/48 giờ thường gặp; video cũ so với ~10 video đăng gần nó (để không bị lệch vì kênh lớn dần).</div></div>
+  <div class="card" style="margin-top:12px"><b>Video gần đây</b>
+    <div class="tscroll"><table class="ttable"><thead><tr><th></th><th>Tiêu đề</th><th>Đăng</th><th class="n">View</th><th class="n">Sau 24 giờ</th><th class="n">Sau 48 giờ</th><th class="n">So với thường</th></tr></thead><tbody>
+    ${vids.map(v => `<tr class="tr" data-id="${esc(v.id)}"><td>${v.thumb ? `<img class="mythumb" loading="lazy" referrerpolicy="no-referrer" src="${esc(v.thumb)}">` : ""}</td>
+      <td class="mytitle">${esc(v.title)}</td><td class="muted">${esc(dt(v.published_ts))}</td><td class="n">${num(v.views)}</td>
+      <td class="n">${v.v24 != null ? num(v.v24) : "–"}</td><td class="n">${v.v48 != null ? num(v.v48) : "–"}</td><td class="n">${vsBadge(v.vs, v.vs_basis)}</td></tr>`).join("")}
+    </tbody></table></div></div>
+  <div class="card" style="margin-top:12px"><b>Cụm từ trong tiêu đề</b> <span class="muted">· ${r.settled} video ≥ 3 ngày tuổi, mỗi video so với ~10 video đăng gần nó</span>
+    <div class="phr">${r.top_phrases.length ? r.top_phrases.map(p => `<span class="chip up" title="${p.n} video, view trung vị ${num(p.median)}">“${esc(p.phrase)}” ×${p.lift} · ${p.n} video</span>`).join("") : `<span class="muted">Chưa đủ dữ liệu.</span>`}</div>
+    ${r.low_phrases.length ? `<div class="muted" style="margin-top:8px">Thường kém hơn:</div><div class="phr">${r.low_phrases.map(p => `<span class="chip down" title="${p.n} video">“${esc(p.phrase)}” ×${p.lift} · ${p.n} video</span>`).join("")}</div>` : ""}
+    <div class="muted" style="margin-top:8px">Mỗi cụm chỉ có 3–12 video nên đây là gợi ý, chưa phải kết luận. Nút ✍️ Viết kịch bản tự dùng các cụm hiệu quả này khi đặt tiêu đề.</div>
+    <h4>Giờ đăng (giờ Việt Nam)</h4>
+    <div class="tscroll"><table class="ttable"><thead><tr><th>Khung giờ</th><th class="n">Số video</th><th class="n">View trung vị</th><th class="n">So với video đăng gần đó</th></tr></thead><tbody>
+    ${r.hours.map(h => `<tr><td>${h.slot}</td><td class="n">${h.n}</td><td class="n">${num(h.median)}</td><td class="n">×${h.lift}</td></tr>`).join("")}</tbody></table></div>
+    ${r.hours.length && r.hours.every(h => h.lift >= 0.85 && h.lift <= 1.15) ? `<div class="muted" style="margin-top:6px">Giờ đăng hiện chưa tạo khác biệt rõ: nội dung và tiêu đề quan trọng hơn.</div>` : ""}</div>`;
+  $("#myRun").onclick = () => renderMine(true);
+  $$("#vpOther tr[data-id]").forEach(tr => tr.onclick = () => call("open_url", "https://www.youtube.com/watch?v=" + tr.dataset.id));
 }
 
 const rhoText = r => r == null ? "–" : r >= 0.6 ? "mạnh" : r >= 0.4 ? "khá" : r >= 0.2 ? "yếu" : "gần như không";
