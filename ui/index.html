@@ -22,7 +22,7 @@
   <!-- ======================= TẢI XUỐNG ======================= -->
   <section id="tab-dl" class="tab active">
     <div class="card input-card" id="drop">
-      <textarea id="urls" spellcheck="false" placeholder="Dán link (hoặc cả đoạn chia sẻ) — mỗi dòng một link, hoặc kéo thả file .txt vào đây"></textarea>
+      <textarea id="urls" spellcheck="false" placeholder="Dán link (hoặc cả đoạn chia sẻ) — mỗi dòng một link, hoặc kéo thả file .txt vào đây.&#10;Link kênh YouTube, playlist hoặc trang TikTok @… sẽ mở danh sách video để chọn tải nhiều video một lúc."></textarea>
       <div class="row">
         <div class="seg" id="quality">
           <button data-q="best">Tốt nhất</button><button data-q="1080">1080p</button><button data-q="720">720p</button><button data-q="mp3">MP3</button>
@@ -34,6 +34,25 @@
       </div>
       <div class="warn" id="warnJs" hidden>YouTube: chưa có JS runtime (deno, hoặc Node.js ≥ 22). Một số định dạng có thể thiếu hoặc bị lỗi 403. Cài <code>deno</code> hoặc nâng Node.js rồi mở lại app.</div>
       <div class="warn" id="warnFfmpeg" hidden>Chưa có ffmpeg: YouTube chỉ tải được bản ≤720p gộp sẵn, MP3 sẽ là M4A. Đặt <code>ffmpeg.exe</code> cạnh app hoặc chỉ đường dẫn trong Cài đặt.</div>
+    </div>
+
+    <div class="card" id="listCard" hidden>
+      <div class="row"><b class="grow" id="lTitle">Danh sách video</b>
+        <label class="muted">Lấy<select class="input sm" id="lLimit" style="width:auto;display:inline-block">
+          <option>50</option><option selected>100</option><option>200</option><option>500</option></select> video mới nhất</label>
+        <button class="btn ghost sm" id="lClose">Đóng</button></div>
+      <div class="row lfil">
+        <div class="seg" id="lSort"><button data-v="new" class="on">Mới nhất</button><button data-v="views">Nhiều view nhất</button></div>
+        <select class="input sm" id="lAge" style="width:auto"><option value="0">Mọi lúc</option><option value="7">7 ngày qua</option>
+          <option value="30">30 ngày qua</option><option value="90">90 ngày qua</option><option value="365">1 năm qua</option></select>
+        <label class="chk"><input type="checkbox" id="lShort"> Chỉ Shorts (≤ 3 phút)</label>
+        <label class="chk"><input type="checkbox" id="lHide" checked> Ẩn video đã tải</label>
+        <label class="muted">View ≥<input class="input sm" type="number" min="0" step="1000" id="lMinV" style="width:100px" placeholder="0"></label>
+      </div>
+      <div class="muted" id="lNote" style="margin:6px 0"></div>
+      <div class="row"><button class="btn ghost sm" id="lAll">Chọn tất cả đang hiện</button><button class="btn ghost sm" id="lNone">Bỏ chọn</button>
+        <span class="grow muted" id="lCount"></span><button class="btn primary" id="lGo" disabled>Tải 0 video</button></div>
+      <div class="llist" id="lList"></div>
     </div>
 
     <div class="clip" id="clip" hidden>

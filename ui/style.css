@@ -152,6 +152,16 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent2); }
 .vviews { margin-top: 12px; }
 .tscroll { overflow-x: auto; }
+#listCard { margin-top: 14px; }
+.lfil { flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.llist { max-height: 460px; overflow: auto; margin-top: 8px; border-top: 1px solid var(--line); }
+.lrow { display: grid; grid-template-columns: 20px 40px 1fr 70px 50px 44px; gap: 8px; align-items: center; padding: 5px 4px;
+  border-bottom: 1px solid var(--line); cursor: pointer; font-size: 12.5px; }
+.lrow:hover { background: var(--card); }
+.lrow.sel { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.lrow img, .lrow .ph { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; background: var(--card); display: block; }
+.lrow .lt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .ln { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mdt { border-collapse: collapse; margin: 6px 0; font-size: 12.5px; width: 100%; }
 .mdt td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
 .mdt tr:first-child td { color: var(--muted); font-weight: 600; }

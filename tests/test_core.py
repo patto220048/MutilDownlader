@@ -536,3 +536,20 @@ def test_script_uses_profile_and_saved_analysis_and_saves_idea(vdb, monkeypatch)
     assert len(got) == 1 and got[0]["title"] == r["title"] and "| 0–2 |" in got[0]["note"]
     assert script._clean("mail a@b.com xem https://x.y ok") == "mail  xem  ok"
     assert script._secs("PT1M5S") == 65 and script._secs("PT16S") == 16
+
+
+def test_listing_kinds_and_downloaded_flag(tmp_path, monkeypatch):
+    from engines import listing
+    from core import store as st
+    assert listing.kind("https://www.youtube.com/@phatdochoi") == "yt_channel"
+    assert listing.kind("https://www.youtube.com/@phatdochoi/shorts") == "yt_channel"
+    assert listing.kind("https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv") == "yt_channel"
+    assert listing.kind("https://youtube.com/playlist?list=PL123") == "yt_playlist"
+    assert listing.kind("https://www.youtube.com/watch?v=abcdefghijk&list=PL1") is None  # one video
+    assert listing.kind("https://www.youtube.com/shorts/abcdefghijk") is None
+    assert listing.kind("https://www.tiktok.com/@rubik.vn") == "tt_profile"
+    assert listing.kind("https://www.tiktok.com/@rubik.vn/video/123") is None
+    assert listing._ts("2026-12-01T00:00:00Z") == 1796083200
+    s = st.Store(tmp_path / "h.db")
+    s.add_history("youtube", "aaa", "u", "t", "", [])
+    assert s.downloaded_ids("youtube", ["aaa", "bbb"]) == {"aaa"} and s.downloaded_ids("tiktok", ["aaa"]) == set()

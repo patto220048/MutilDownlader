@@ -47,8 +47,73 @@ $$("#quality button").forEach(b => b.onclick = () => {
 });
 
 // ---------- add ----------
+const L = { url: "", items: [], sel: new Set(), sort: "new" };
+async function openList(url) {
+  L.url = url; L.sel.clear();
+  $("#listCard").hidden = false; $("#lTitle").textContent = "Đang lấy danh sách…"; $("#lList").innerHTML = "";
+  $("#lNote").textContent = /tiktok\.com/i.test(url) ? "TikTok trả danh sách chậm: khoảng 15–40 giây cho 100 video." : ""; $("#lGo").disabled = true;
+  const r = await call("list_channel", url, +$("#lLimit").value);
+  if (L.url !== url) return;
+  if (!r.ok) { $("#lTitle").textContent = "Không lấy được danh sách"; $("#lNote").textContent = r.error; return; }
+  L.items = r.items;
+  $("#lTitle").textContent = `📋 ${r.title || url} · ${r.items.length} video`;
+  const noViews = r.items.length && r.items.every(v => v.views == null);
+  $("#lNote").textContent = noViews ? "Không có lượt xem / ngày đăng (lấy bằng yt-dlp). Dán YouTube API key trong Cài đặt để lọc theo view và ngày." : "";
+  renderList();
+}
+function listShown() {
+  const now = Date.now() / 1000, age = +$("#lAge").value, minV = +$("#lMinV").value || 0;
+  let rows = L.items.filter(v => (!$("#lHide").checked || !v.done) && (!$("#lShort").checked || !v.duration || v.duration <= 180)
+    && (!age || !v.ts || now - v.ts <= age * 86400) && (!minV || (v.views || 0) >= minV));
+  rows = rows.slice().sort((a, b) => L.sort === "views" ? (b.views || 0) - (a.views || 0) : (b.ts || 0) - (a.ts || 0));
+  return rows;
+}
+const dur = s => s ? (s >= 3600 ? Math.floor(s / 3600) + ":" : "") + String(Math.floor(s % 3600 / 60)).padStart(s >= 3600 ? 2 : 1, "0") + ":" + String(s % 60).padStart(2, "0") : "";
+function renderList() {
+  const rows = listShown();
+  $("#lList").innerHTML = rows.map(v => `<label class="lrow ${L.sel.has(v.url) ? "sel" : ""}" data-u="${esc(v.url)}">
+      <input type="checkbox" ${L.sel.has(v.url) ? "checked" : ""}>${v.thumb ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.thumb)}">` : `<span class="ph"></span>`}
+      <span class="lt">${esc(v.title)}${v.done ? ` <span class="badge">đã tải</span>` : ""}</span>
+      <span class="ln">${v.views != null ? "▶ " + num(v.views) : ""}</span><span class="ln">${v.ts ? new Date(v.ts * 1000).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "2-digit" }) : ""}</span><span class="ln">${dur(v.duration)}</span></label>`).join("")
+    || `<div class="muted" style="padding:10px">Không có video nào khớp bộ lọc.</div>`;
+  updList(rows.length);
+}
+function updList(shown = listShown().length) {
+  $("#lCount").textContent = `Đang hiện ${shown}/${L.items.length} · đã chọn ${L.sel.size}`;
+  $("#lGo").disabled = !L.sel.size; $("#lGo").textContent = `Tải ${L.sel.size} video`;
+}
+$("#lList").addEventListener("change", e => {
+  const row = e.target.closest(".lrow"); if (!row) return;
+  e.target.checked ? L.sel.add(row.dataset.u) : L.sel.delete(row.dataset.u);
+  row.classList.toggle("sel", e.target.checked); updList();
+});
+["#lAge", "#lShort", "#lHide", "#lMinV"].forEach(s => $(s).addEventListener(s === "#lMinV" ? "input" : "change", renderList));
+$$("#lSort button").forEach(b => b.onclick = () => { $$("#lSort button").forEach(x => x.classList.toggle("on", x === b)); L.sort = b.dataset.v; renderList(); });
+$("#lLimit").onchange = () => L.url && openList(L.url);
+$("#lAll").onclick = () => { listShown().forEach(v => L.sel.add(v.url)); renderList(); };
+$("#lNone").onclick = () => { L.sel.clear(); renderList(); };
+$("#lClose").onclick = () => { $("#listCard").hidden = true; L.url = ""; };
+$("#lGo").onclick = async () => {
+  const urls = L.items.filter(v => L.sel.has(v.url)).map(v => v.url);
+  const r = await call("add", urls.join("\n"), $("#force").checked);
+  toast(r.added ? `Đã thêm ${r.added} video vào hàng đợi` : "Các video này đã có trong hàng đợi"); kick();
+  L.sel.clear(); renderList();
+};
+
 async function addText(text, force = $("#force").checked) {
   if (!text.trim()) return toast("Chưa có link.");
+  const k = await call("link_kind", text);
+  if (k.collections.length) {
+    // channel / playlist / profile links open the picker; ordinary links in the same paste are queued
+    const rest = text.split(/\s+/).filter(t => !k.collections.some(c => t.includes(c))).join("\n");
+    if (k.count > k.collections.length && rest.trim()) {
+      const r = await call("add", rest, force);
+      if (r.added) { toast(`Đã thêm ${r.added} link vào hàng đợi`); kick(); }
+    }
+    $("#urls").value = k.collections.slice(1).join("\n");
+    if (k.collections.length > 1) toast("Mở từng kênh một: các link kênh còn lại vẫn để trong ô.", 5000);
+    return openList(k.collections[0]);
+  }
   const r = await call("add", text, force);
   if (!r.added) return toast("Không tìm thấy link hợp lệ.");
   toast(`Đã thêm ${r.added} link vào hàng đợi`);

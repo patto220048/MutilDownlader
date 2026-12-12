@@ -241,6 +241,15 @@ class Store:
         self._exec("DELETE FROM jobs WHERE id=?", (job_id,))
 
     # history
+    def downloaded_ids(self, platform: str, ids: list[str]) -> set[str]:
+        out: set[str] = set()
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            out |= {r["media_id"] for r in self._all(
+                f"SELECT media_id FROM history WHERE platform=? AND media_id IN ({','.join('?' * len(chunk))})",
+                (platform, *chunk))}
+        return out
+
     def in_history(self, platform: str, media_id: str) -> dict | None:
         rows = self._all("SELECT * FROM history WHERE platform=? AND media_id=?", (platform, media_id))
         return rows[0] if rows else None

@@ -77,6 +77,26 @@ class Api:
         ids = self._mgr.add(urls, force=bool(force)) if urls else []
         return {"added": len(ids)}
 
+    def list_channel(self, url: str, limit: int = 100) -> dict:
+        """Videos of a channel / playlist / TikTok profile, newest first, with an 'already downloaded' flag."""
+        from engines import listing
+        try:
+            r = listing.list_videos(url, self._mgr.settings, int(limit or 100))
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e) or type(e).__name__}
+        by: dict[str, list] = {}
+        for it in r["items"]:
+            by.setdefault(it["platform"], []).append(it["id"])
+        done = {p: self._mgr.store.downloaded_ids(p, ids) for p, ids in by.items()}
+        for it in r["items"]:
+            it["done"] = it["id"] in done.get(it["platform"], ())
+        return {"ok": True, **r}
+
+    def link_kind(self, text: str) -> dict:
+        from engines import listing
+        urls = extract_urls(text or "")
+        return {"collections": [u for u in urls if listing.kind(u)], "count": len(urls)}
+
     def pause(self, jid):
         self._mgr.pause(int(jid))
 
