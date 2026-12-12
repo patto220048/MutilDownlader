@@ -389,6 +389,9 @@ class Api:
                     rows = notify.hot_candidates({**s, "tg_max_per_run": 1}) or \
                         notify._rows("1=1", (), "s.score DESC", 1)
                     notify.send(s, "🧪 <b>Tin thử</b>\n" + notify.video_message(rows[0]), photo=rows[0].get("cover_url"))
+                elif what == "mine":
+                    if not notify.send_channel_digests(s, log=lambda *_: None):
+                        return {"ok": False, "error": "Chưa có kênh nào ở tab 📈 Kênh tôi."}
                 else:
                     notify.maybe_digest(s, log=lambda *_: None, force=True)
             except notify.TgError as e:

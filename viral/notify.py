@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import statistics
 import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
@@ -220,6 +221,96 @@ def build_digest() -> str:
     return "\n".join(lines)[:4000]
 
 
+# ------------------------------------------------------------------ morning bulletin per own channel
+HOT_X, LOW_X = 1.5, 0.5   # a recent video "is beating" / "is lagging" the channel's usual level
+SG_SENT_KEEP = 300        # suggestion ids remembered so tomorrow's 5 are new ones
+
+
+def _pace(r: dict, m: dict) -> tuple[float | None, str]:
+    """(views / the channel's usual level at that age, basis) for a video of the last 3 days."""
+    if r.get("vs") is not None and r.get("vs_basis") in ("24h", "48h"):
+        return r["vs"], f"so với mức {r['vs_basis']} thường gặp"
+    if (m.get("n24") or 0) >= 5 and m.get("median24"):
+        ref, basis = m["median24"], "so với mức 24h thường gặp"
+    else:  # not enough 24-hour points yet: the usual total of the last 30 days (the channel grows)
+        ref, basis = m.get("ref30") or m.get("median_total"), "so với tổng view thường gặp của video 30 ngày qua"
+    if not ref or r.get("views") is None:
+        return None, ""
+    return r["views"] / ref, basis
+
+
+def build_channel_digest(ch: dict, n_suggest: int = 5) -> tuple[str, list[str]]:
+    """(message, suggested ids) for one tracked channel: its last 3 days + today's best material."""
+    from viral import mychannel, suggest
+    m = mychannel.summary(ch["id"])
+    title = ch.get("title") or m.get("info", {}).get("title") or "Kênh của tôi"
+    lines = [f"📈 <b>{html.escape(title)} · {datetime.now(TZ):%d/%m}</b>"]
+    recent = [r for r in m["videos"] if r.get("age_h") is not None and r["age_h"] <= 72]
+    month = [r["views"] for r in m["videos"] if r.get("age_h") and 72 <= r["age_h"] <= 720 and r["views"] is not None]
+    m["ref30"] = statistics.median(month) if len(month) >= 5 else None
+    day = [r for r in recent if r["age_h"] <= 24]
+    info = m.get("info") or {}
+    lines.append(f"📊 24 giờ qua: <b>{len(day)}</b> video mới · 7 ngày: {m['week_count']} video, {fmt(m['week_views'])} view"
+                 + (f" · {fmt(info.get('subs'))} người đăng ký" if info.get("subs") else ""))
+    hot, low, mid = [], [], []
+    for r in recent:
+        x, basis = _pace(r, m)
+        r["_x"], r["_basis"] = x, basis
+        if x is None:
+            continue
+        if x >= HOT_X:
+            hot.append(r)
+        elif x <= LOW_X and r["age_h"] >= 24:
+            low.append(r)
+        else:
+            mid.append(r)
+
+    def line(r, icon):
+        age = f"{r['age_h']:.0f} giờ" if r["age_h"] < 48 else f"{r['age_h'] / 24:.0f} ngày"
+        v24 = f" · 24h: {fmt(r['v24'])}" if r.get("v24") is not None else ""
+        return (f"{icon} <b>×{r['_x']:.1f}</b> · {fmt(r['views'])} view{v24} · đăng {age} trước\n"
+                f'   <a href="https://www.youtube.com/watch?v={html.escape(r["id"])}">{_short(r["title"], 70)}</a>')
+
+    if hot:
+        lines.append("\n🔥 <b>Đang vượt mức thường</b> (làm thêm video kiểu này)")
+        lines += [line(r, "🔥") for r in sorted(hot, key=lambda r: -r["_x"])[:5]]
+    if low:
+        lines.append("\n😐 <b>Đang kém</b>")
+        lines += [line(r, "😐") for r in sorted(low, key=lambda r: r["_x"])[:3]]
+    if not hot and not low:
+        lines.append("\n" + ("✓ Video 3 ngày qua đều ở quanh mức thường." if mid else "Chưa có video nào trong 3 ngày qua."))
+    if hot or low:
+        basis = {r["_basis"] for r in hot + low}
+        lines.append(f"<i>×1 = mức thường của kênh ({', '.join(sorted(basis))}).</i>")
+    sent = set(json.loads(_nstate(f"sg_sent_{ch['id']}") or "[]"))
+    sg = [v for v in suggest.suggestions(ch["id"], set(), limit=200)["rows"] if v["id"] not in sent][:n_suggest]
+    if sg:
+        lines.append("\n🎯 <b>Nguyên liệu hợp kênh hôm nay</b>")
+        for i, v in enumerate(sg, 1):
+            yt = "▶️ YouTube" if v["platform"] == "youtube" else "TikTok"
+            lines.append(f"{i}. <b>{v['fit']}</b> hợp kênh · {yt} · {fmt(v['views'])} view · ⚡{fmt(v['velocity'])}/giờ\n"
+                         f'   <a href="{html.escape(str(v["url"]))}">{_short(v["description"], 70) or "xem video"}</a>')
+        lines.append("<i>Tải / ✍️ viết kịch bản: tab 📈 Kênh tôi trong app.</i>")
+    return "\n".join(lines)[:4000], [v["id"] for v in sg]
+
+
+def send_channel_digests(s: dict, log=print, only: str | None = None) -> int:
+    from viral import mychannel
+    n = 0
+    for ch in mychannel.channels():
+        if only and ch["id"] != only:
+            continue
+        text, ids = build_channel_digest(ch)
+        send(s, text)
+        key = f"sg_sent_{ch['id']}"
+        old = json.loads(_nstate(key) or "[]")
+        _nstate(key, json.dumps((old + ids)[-SG_SENT_KEEP:]))
+        n += 1
+    if n:
+        log(f"Telegram: đã gửi bản tin {n} kênh của tôi")
+    return n
+
+
 def maybe_digest(s: dict, log=print, force: bool = False) -> bool:
     """Once a day, in the first pass after 8:00 (Việt Nam time)."""
     if not (s.get("tg_digest", True) and s.get("tg_token") and s.get("tg_chat")) and not force:
@@ -235,6 +326,11 @@ def maybe_digest(s: dict, log=print, force: bool = False) -> bool:
         return False
     _nstate("digest_date", day)
     log("Telegram: đã gửi bản tin sáng")
+    if s.get("tg_my_digest", True) and not force:
+        try:
+            send_channel_digests(s, log)
+        except Exception as e:  # noqa: BLE001 — the main digest already went out
+            log(f"Bản tin kênh của tôi lỗi: {e}")
     return True
 
 

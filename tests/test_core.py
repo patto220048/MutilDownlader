@@ -627,3 +627,22 @@ def test_suggest_keywords_match_and_used(vdb):
     assert [x["id"] for x in suggest.suggestions("UCs", set(), only="thần đồng")["rows"]] == ["p4"]
     suggest.remove_keyword("UCs", "rubik")
     assert "rubik" not in [k["query"] for k in suggest.keywords("UCs")]  # stays removed
+
+
+def test_channel_digest_marks_beating_and_lagging(vdb, monkeypatch):
+    import time as _t
+    from viral import notify
+    con = vdb.connect()
+    now = _t.time()
+    con.execute("INSERT INTO my_channels (id, url, title, uploads, added_ts, synced_ts, subs) VALUES ('UCd','u','Kênh D','UUd',?,0,1000)", (now,))
+    for i in range(8):  # usual level: 10K after 3+ days
+        con.execute("INSERT INTO my_videos VALUES (?,?,?,?,?,?,?,?,?,?)", (f"dold{i}", "UCd", f"cũ {i}", now - (5 + i) * 86400, 16, "", 10000, 0, 0, now))
+    con.execute("INSERT INTO my_videos VALUES ('dhot','UCd','Video nổ',?,16,'',40000,0,0,?)", (now - 20 * 3600, now))
+    con.execute("INSERT INTO my_videos VALUES ('dlow','UCd','Video chìm',?,16,'',2000,0,0,?)", (now - 40 * 3600, now))
+    con.commit()
+    sent = []
+    monkeypatch.setattr(notify, "send", lambda s, text, photo=None: sent.append(text) or True)
+    text, _ = notify.build_channel_digest({"id": "UCd", "title": "Kênh D"})
+    assert "Kênh D" in text and "×4.0" in text and "Video nổ" in text
+    assert text.index("Video chìm") > text.index("Đang kém")
+    assert notify.send_channel_digests({"tg_token": "t", "tg_chat": "c"}, log=lambda *_: None) == 1 and len(sent) == 1

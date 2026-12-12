@@ -71,6 +71,7 @@ DEFAULT_SETTINGS = {
     "tg_niche_score": False,
     "tg_max_per_run": 5,
     "tg_digest": True,            # 8:00 morning digest
+    "tg_my_digest": True,         # + one bulletin per own channel (📈 Kênh tôi): its videos vs usual, 5 suggestions
     "yt_key": "",
     "yt_enabled": True,
     "yt_keywords": "review đồ ăn | Ẩm thực\nskincare | Làm đẹp\nhài hước | Giải trí\n"

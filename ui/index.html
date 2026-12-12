@@ -214,7 +214,8 @@
       </div>
       <div class="row"><span class="muted grow" id="tgState"></span>
         <button class="btn ghost sm" type="button" id="tgHot">Gửi thử 1 video nóng</button>
-        <button class="btn ghost sm" type="button" id="tgDigest">Gửi bản tin ngay</button></div>
+        <button class="btn ghost sm" type="button" id="tgDigest">Gửi bản tin ngay</button>
+        <button class="btn ghost sm" type="button" id="tgMine">Gửi thử bản tin kênh tôi</button></div>
       <label class="chk"><input type="checkbox" name="tg_alerts"> Báo video nóng sau mỗi lượt thu thập (mỗi video chỉ báo một lần)</label>
       <div class="row">
         <label>Điểm ≥<input class="input sm" type="number" min="50" max="100" step="1" name="tg_min_score"></label>
@@ -225,6 +226,7 @@
       <label class="chk"><input type="checkbox" name="tg_followed_only"> Chỉ video thuộc ngách đang theo dõi</label>
       <label class="chk"><input type="checkbox" name="tg_niche_score"> So điểm trong từng ngách (ngách nhỏ như rubik cũng được báo)</label>
       <label class="chk"><input type="checkbox" name="tg_digest"> Bản tin sáng: gửi trong lượt thu thập đầu tiên sau 8:00 mỗi ngày</label>
+      <label class="chk"><input type="checkbox" name="tg_my_digest"> Kèm bản tin cho từng kênh ở tab 📈 Kênh tôi: video 3 ngày qua vượt / kém mức thường, 5 nguyên liệu hợp kênh mới</label>
 
       <h3>Săn viral · YouTube Shorts <small class="muted">(tuỳ chọn, miễn phí)</small></h3>
       <p class="muted">Google Cloud Console → bật <b>YouTube Data API v3</b> → Credentials → <b>API key</b>. Miễn phí 10.000 đơn vị/ngày: mỗi lượt thu thập lấy bảng thịnh hành (1 đơn vị), cứ vài giờ tìm theo từ khoá (100 đơn vị/từ).</p>

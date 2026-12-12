@@ -302,7 +302,7 @@ $("#tgSetup").onclick = async () => {
   S.settings = { ...S.settings, tg_token: tok || S.settings.tg_token, tg_chat: r.chat };
   tgStateText(); toast(`Đã kết nối @${r.bot} với ${r.name || "bạn"} — kiểm tra Telegram`);
 };
-for (const [btn, what] of [["#tgHot", "hot"], ["#tgDigest", "digest"]]) $(btn).onclick = async () => {
+for (const [btn, what] of [["#tgHot", "hot"], ["#tgDigest", "digest"], ["#tgMine", "mine"]]) $(btn).onclick = async () => {
   const r = await call("v_tg_test", what); toast(r.ok ? "Đã gửi — kiểm tra Telegram" : r.error, 5000);
 };
 async function ytStateText() {
