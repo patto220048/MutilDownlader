@@ -491,6 +491,28 @@ def test_backtest_scores_the_past_only(tmp_path, monkeypatch):
     assert backtest.cached()["n"] == res["n"]
 
 
+def test_backtest_youtube_uses_its_own_24h_horizon(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    from viral import db, backtest
+    db.set_path(tmp_path / "viral.db")  # own DB: earlier tests leave TikTok rows in the shared connection
+    con = db.connect()
+    t0 = db.iso_ts("2026-12-01T00:00:00Z")
+    H = 3600
+    for i in range(30):  # only ~1.5 days of YouTube data: TikTok's 48 h rule would give nothing
+        vid = f"yt{i}"
+        con.execute("INSERT INTO videos(id, platform, created_at) VALUES(?,?,?)", (vid, "youtube", db.ts_iso(t0)))
+        for h in (2, 4, 8, 14, 20, 26, 32, 38):
+            con.execute("INSERT INTO snapshots(video_id, captured_at, views) VALUES(?,?,?)",
+                        (vid, db.ts_iso(t0 + h * H), i * 100 * h))
+    con.commit()
+    res = backtest.run()
+    d = res["platforms"]["youtube"]
+    assert d["out_h"] == 24 and d["n"] == 30
+    assert "tiktok" not in res["platforms"]
+    assert next(f for f in d["features"] if f["key"] == "velocity")["rho"] > 0.9
+    db.set_path(None)
+
+
 def test_score_formula_2_moves_old_default_threshold(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     from core import store as st

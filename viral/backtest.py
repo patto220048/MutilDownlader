@@ -1,10 +1,12 @@
 """Does the Viral Score predict anything? Score the past, then look at what happened next.
 
-For cutoffs T every 12 hours, the score is computed from the snapshots taken up to T only
-(scoring.compute(T, as_of=True)). A video counts once, at the first T where:
+For cutoffs T (every STEP hours per platform), the score is computed from the snapshots taken up to
+T only (scoring.compute(T, as_of=True)). A video counts once, at the first T where:
   - it is at most 7 days old at T and its last snapshot is at most 12 h before T (a current score),
-  - it has a later snapshot 36-72 h after T (the outcome).
-Outcome = views gained in the 48 h after T (linear between the two snapshots).
+  - it has a later snapshot in the platform's outcome window after T.
+Outcome = views gained in the OUT hours after T (linear between the two snapshots).
+TikTok: every 12 h, outcome 48 h (window 36-72 h). YouTube is collected far more often and Shorts
+move fast, so: every 6 h, outcome 24 h (window 18-36 h) -- which also gives a first answer sooner.
 "Hit" = among the top 20 % of gains of its platform.
 
 Caveat, shown in the UI: the app re-snapshots mostly high-score videos, so low-score videos are
@@ -20,9 +22,10 @@ from collections import defaultdict
 from viral import db, scoring
 
 H = 3600
-STEP_H = 12
 FRESH_H = 12
-OUT_MIN_H, OUT_MAX_H, OUT_H = 36, 72, 48
+# platform -> (warm-up before the first cutoff, step, outcome window min, max, outcome hours)
+HORIZON = {"tiktok": (24, 12, 36, 72, 48), "youtube": (6, 6, 18, 36, 24)}
+H_DEFAULT = HORIZON["tiktok"]
 MAX_AGE_D = 7
 HIT_TOP = 0.20
 THRESHOLDS = (80, 85, 90, 93, 95, 96, 97, 98)
@@ -53,42 +56,55 @@ def _median(v: list) -> float | None:
     return v[m] if len(v) % 2 else (v[m - 1] + v[m]) / 2
 
 
-def _snapshots(con) -> dict[str, list]:
+def _snapshots(con) -> tuple[dict[str, list], dict[str, str]]:
     per: dict[str, list] = defaultdict(list)
     for vid, at, v in con.execute("SELECT video_id, captured_at, views FROM snapshots "
                                   "WHERE views IS NOT NULL ORDER BY video_id, captured_at"):
         per[vid].append((db.iso_ts(at), v))
-    return per
+    plat = {vid: p or "tiktok" for vid, p in con.execute("SELECT id, platform FROM videos")}
+    return per, plat
+
+
+def _cutoffs(per: dict, plat: dict) -> list[tuple[float, set]]:
+    """Sorted (T, platforms scored at T): each platform on its own grid from its own first snapshot."""
+    span: dict[str, list] = {}
+    for vid, s in per.items():
+        p = plat.get(vid, "tiktok")
+        a = span.setdefault(p, [s[0][0], s[-1][0]])
+        a[0], a[1] = min(a[0], s[0][0]), max(a[1], s[-1][0])
+    grid: dict[float, set] = defaultdict(set)
+    for p, (first, last) in span.items():
+        warm, step, omin, _, _ = HORIZON.get(p, H_DEFAULT)
+        t = first + warm * H
+        while t <= last - omin * H:
+            grid[round(t)].add(p)
+            t += step * H
+    return sorted(grid.items())
 
 
 def samples(progress=None) -> list[dict]:
     con = db.connect()
-    per = _snapshots(con)
+    per, plat = _snapshots(con)
     if not per:
         return []
-    first = min(s[0][0] for s in per.values())
-    last = max(s[-1][0] for s in per.values())
-    cutoffs = []
-    t = first + 24 * H
-    while t <= last - OUT_MIN_H * H:
-        cutoffs.append(t)
-        t += STEP_H * H
+    cutoffs = _cutoffs(per, plat)
     done: set[str] = set()
     out = []
-    for i, T in enumerate(cutoffs):
+    for i, (T, plats) in enumerate(cutoffs):
         if progress:
             progress(i, len(cutoffs))
         for r in scoring.compute(T, as_of=True):
             vid = r["id"]
-            if vid in done or r.get("score") is None:
+            if r["platform"] not in plats or vid in done or r.get("score") is None:
                 continue
             if not r["created_ts"] or T - r["created_ts"] > MAX_AGE_D * 86400 or T - r["last_t"] > FRESH_H * H:
                 continue
-            later = [(t1, v1) for t1, v1 in per.get(vid, ()) if T + OUT_MIN_H * H <= t1 <= T + OUT_MAX_H * H]
+            _, _, omin, omax, oh = HORIZON.get(r["platform"], H_DEFAULT)
+            later = [(t1, v1) for t1, v1 in per.get(vid, ()) if T + omin * H <= t1 <= T + omax * H]
             if not later:
                 continue
-            t1, v1 = min(later, key=lambda p: abs(p[0] - (T + OUT_H * H)))
-            gain = max(0.0, (v1 - (r["views"] or 0)) * OUT_H * H / (t1 - r["last_t"]))
+            t1, v1 = min(later, key=lambda p: abs(p[0] - (T + oh * H)))
+            gain = max(0.0, (v1 - (r["views"] or 0)) * oh * H / (t1 - r["last_t"]))
             done.add(vid)
             out.append({"id": vid, "platform": r["platform"], "T": T, "score": r["score"],
                         "velocity": r["velocity"], "outlier": r["outlier"], "engagement": r["engagement"],
@@ -107,7 +123,8 @@ def summarize(rows: list[dict]) -> dict:
         for r in g:
             r["hit"] = r["gain"] >= hit_min and r["gain"] > 0
         hits = sum(r["hit"] for r in g)
-        days = max(1.0, (max(r["T"] for r in g) - min(r["T"] for r in g)) / 86400 + 1)
+        _, step, _, _, oh = HORIZON.get(plat, H_DEFAULT)
+        days = max(step / 24, (max(r["T"] for r in g) - min(r["T"] for r in g)) / 86400 + step / 24)
         base = hits / len(g) if g else 0
         rel = [r["gain"] / max(r["views"] or 0, 1000) for r in g]  # growth relative to size: "about to blow up"
         feats = [{"key": k, "label": lbl, "rho": spearman([r[k] for r in g], [r["gain"] for r in g]),
@@ -126,7 +143,7 @@ def summarize(rows: list[dict]) -> dict:
                         "precision": round(prec, 3) if prec is not None else None,
                         "recall": round(got / hits, 3) if hits else None,
                         "lift": round(prec / base, 2) if prec is not None and base else None})
-        res["platforms"][plat] = {"n": len(g), "days": round(days, 1), "hit_min": hit_min, "base_rate": round(base, 3),
+        res["platforms"][plat] = {"n": len(g), "days": round(days, 1), "out_h": oh, "hit_min": hit_min, "base_rate": round(base, 3),
                                   "median_gain": _median(gains), "features": feats, "buckets": buckets,
                                   "thresholds": thr}
     return res
