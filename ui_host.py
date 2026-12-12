@@ -9,6 +9,7 @@ import ctypes
 import http.server
 import json
 import os
+import shutil
 import socketserver
 import subprocess
 import threading
@@ -581,6 +582,28 @@ def _serve(api: Api, port: int) -> int:
     return srv.server_address[1]
 
 
+
+def _drop_stale_ui_cache(store_dir: Path) -> None:
+    """WebView2 keeps index.html / app.js in its HTTP cache across launches, so a new build could
+    still show the old screen. When the UI files changed since the last launch, empty that cache
+    (settings and local storage are kept)."""
+    import hashlib
+    h = hashlib.sha1()
+    for f in sorted(UI_DIR.rglob("*")):
+        if f.is_file():
+            st = f.stat()
+            h.update(f"{f.relative_to(UI_DIR)}|{st.st_size}|{int(st.st_mtime)}".encode())
+    stamp, now = store_dir / "ui_stamp.txt", h.hexdigest()
+    try:
+        if stamp.exists() and stamp.read_text() == now:
+            return
+        for sub in ("Cache", "Code Cache"):
+            shutil.rmtree(store_dir / "EBWebView" / "Default" / sub, ignore_errors=True)
+        store_dir.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(now)
+    except OSError:
+        pass
+
 def start(browser: bool = False, port: int = 0) -> int:
     api = Api(JobManager())
     if not browser:
@@ -593,13 +616,14 @@ def start(browser: bool = False, port: int = 0) -> int:
                 "--disable-gpu --disable-software-rasterizer --renderer-process-limit=1 "
                 "--disable-background-networking --disable-features=msSmartScreenProtection,msEdgeSidebar",
             )
+            store_dir = Path(os.environ.get("LOCALAPPDATA", ".")) / "MutilDownlader" / "webview"
+            _drop_stale_ui_cache(store_dir)
             window = webview.create_window(
                 "MutilDownlader", str(UI_DIR / "index.html"), js_api=api,
                 width=1040, height=720, min_size=(760, 520), background_color="#0f1115",
             )
             api._window = window
-            webview.start(gui="edgechromium", private_mode=False,
-                          storage_path=str(Path(os.environ.get("LOCALAPPDATA", ".")) / "MutilDownlader" / "webview"))
+            webview.start(gui="edgechromium", private_mode=False, storage_path=str(store_dir))
             return 0
         except Exception as e:  # no WebView2 runtime, etc.
             print(f"WebView2 không khả dụng ({e}); chuyển sang mở trong trình duyệt.")
