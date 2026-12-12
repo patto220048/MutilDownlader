@@ -162,6 +162,18 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .vs.hot { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .vs.ok { background: color-mix(in srgb, #2ecc71 22%, transparent); }
 .vs.low { color: var(--muted); }
+.sglist { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.sg { display: flex; gap: 10px; background: var(--card); border-radius: 10px; padding: 8px; min-width: 0; }
+.sg.used { opacity: .5; }
+.sgc { position: relative; width: 72px; flex: none; aspect-ratio: 9/16; border-radius: 8px; overflow: hidden; background: var(--line); }
+.sgc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sgc .fit { position: absolute; top: 4px; left: 4px; background: var(--accent); color: #fff; font-weight: 700; font-size: 12px; padding: 1px 6px; border-radius: 6px; }
+.sgb { min-width: 0; display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.sgb .vdesc { -webkit-line-clamp: 2; }
+.sgb .vacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; }
+.sgb .dl { font-size: 11px; color: var(--muted); }
+.kwx { background: none; border: 0; color: var(--muted); cursor: pointer; margin-left: 4px; padding: 0; }
+.kwx:hover { color: var(--err); }
 .phr { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip.up { border-color: color-mix(in srgb, #2ecc71 50%, transparent); }
 .chip.down { opacity: .75; }
@@ -237,3 +249,6 @@ textarea.input { min-height: 90px; resize: vertical; font-family: inherit; }
 #vView button { white-space: nowrap; }
 .aimd hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
 #myDetail h4 { margin: 14px 0 4px; font-size: 13px; }
+.sgb .vacts .btn { white-space: nowrap; padding: 4px 9px; }
+.chip.kwc { cursor: pointer; }
+.chip.kwc.on { background: color-mix(in srgb, var(--accent) 30%, transparent); }

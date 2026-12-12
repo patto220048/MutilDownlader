@@ -849,6 +849,68 @@ $("#mySyncAll").onclick = async () => {
   for (const c of r.channels || []) await call("my_detail", c.id, true);
   b.disabled = false; b.textContent = "Cập nhật tất cả"; renderMyList();
 };
+const SG = { rows: [], showUsed: false, only: "", cid: "" };
+async function renderSuggest(cid) {
+  const box = $("#mySug"); if (!box) return;
+  if (SG.cid !== cid) { SG.cid = cid; SG.only = ""; }
+  const r = await call("my_suggest", cid, SG.showUsed, SG.only);
+  if (MY.cur !== cid || !$("#mySug")) return;
+  SG.rows = r.rows;
+  const kw = r.keywords.map(k => `<span class="chip kwc ${SG.only === k.query ? "on" : ""}" data-q="${esc(k.query)}" title="Bấm để chỉ xem video của từ khoá này">${esc(k.query)}<button class="kwx" data-kw="${esc(k.query)}" title="Bỏ từ khoá">×</button></span>`).join("");
+  box.innerHTML = `<div class="card" style="margin-top:12px">
+    <div class="row"><b class="grow">🎯 Gợi ý cho kênh</b><label class="muted"><input type="checkbox" id="sgUsed" ${SG.showUsed ? "checked" : ""}> Hiện cả video đã dùng</label>
+      <button class="btn ghost sm" id="sgSearch" title="Tìm Shorts mới trên YouTube theo từng từ khoá">Tìm thêm ngay</button></div>
+    <div class="phr" style="align-items:center"><span class="muted">Từ khoá:</span>${kw || `<span class="muted">chưa có</span>`}
+      <input class="input" id="sgKw" style="width:170px;padding:4px 8px" placeholder="thêm từ khoá…"><button class="btn ghost sm" id="sgAdd">Thêm</button></div>
+    <div class="muted" style="margin:8px 0">Lấy từ tiêu đề các video của kênh (sửa thoải mái). App tìm trong video TikTok/YouTube đã thu thập 7 ngày qua,
+      và mỗi 12 giờ tự tìm thêm Shorts trên YouTube theo từng từ khoá (100 đơn vị quota mỗi từ).
+      <b>Độ hợp kênh</b> = 50% khớp chủ đề + 40% Viral Score + 10% độ dài gần ${r.usual_seconds ? r.usual_seconds + " giây" : "video của kênh"}.
+      ${r.searched ? "Lần tìm gần nhất " + esc(dt(r.searched)) + "." : ""} Nên dùng làm ý tưởng / nguyên liệu và làm lại theo cách của bạn: đăng lại nguyên video dễ bị tính là nội dung tái sử dụng.</div>
+    <div class="muted" style="margin-bottom:6px">${r.only ? `Chỉ “${esc(r.only)}” (bấm lại để bỏ lọc) · ` : ""}${num(r.total)} video khớp${r.total > r.rows.length ? `, hiện ${r.rows.length} hợp nhất` : ""}</div>
+    <div class="sglist">${r.rows.map(v => `<div class="sg ${v.used ? "used" : ""}" data-id="${esc(v.id)}">
+      <div class="sgc">${v.cover_url ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}<span class="fit" title="Độ hợp kênh">${v.fit}</span></div>
+      <div class="sgb"><div class="vdesc" title="${esc(v.description)}">${esc(v.description || "(không có mô tả)")}</div>
+        <div class="muted">${v.platform === "youtube" ? "▶ YouTube" : "TikTok"} · @${esc(v.handle || "")} · ${ageText(v.age_h)}${v.duration_ms ? " · " + Math.round(v.duration_ms / 1000) + "s" : ""}</div>
+        <div class="muted">▶ <b>${num(v.views)}</b> · ${num(v.velocity)}/giờ · Viral <b class="${scoreCls(v.score)}">${Math.round(v.score)}</b> · khớp: ${v.matched.map(esc).join(", ")}</div>
+        <div class="vacts">${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}<button class="btn primary sm" data-a="dl">${v.downloaded ? "Tải lại" : "Tải"}</button>
+          <button class="btn ghost sm" data-a="detail" title="Chi tiết, phân tích, ✍️ viết kịch bản">✍️</button><button class="btn ghost sm" data-a="open">Mở</button>
+          <button class="btn ghost sm" data-a="used">${v.used ? "Bỏ đánh dấu" : "Đã dùng"}</button></div></div></div>`).join("") ||
+      `<div class="muted">Chưa có video nào khớp. Thêm từ khoá hoặc bấm “Tìm thêm ngay”.</div>`}</div></div>`;
+  $("#sgUsed").onchange = e => { SG.showUsed = e.target.checked; renderSuggest(cid); };
+  const addKw = async () => {
+    const q = $("#sgKw").value.trim(); if (!q) return;
+    const x = await call("my_kw", cid, q, true); if (!x.ok) return toast(x.error);
+    renderSuggest(cid);
+  };
+  $("#sgAdd").onclick = addKw;
+  $("#sgKw").onkeydown = e => { if (e.key === "Enter") addKw(); };
+  $$("#mySug .kwc").forEach(c => c.onclick = e => {
+    if (e.target.closest(".kwx")) return;
+    SG.only = SG.only === c.dataset.q ? "" : c.dataset.q; renderSuggest(cid);
+  });
+  $$("#mySug .kwx").forEach(b => b.onclick = async () => {
+    if (SG.only === b.dataset.kw) SG.only = ""; await call("my_kw", cid, b.dataset.kw, false); renderSuggest(cid); });
+  $("#sgSearch").onclick = async () => {
+    const n = r.keywords.length;
+    if (!n) return toast("Thêm từ khoá trước");
+    if (!confirm(`Tìm Shorts mới trên YouTube cho ${n} từ khoá? Tốn khoảng ${n * 100} đơn vị quota (miễn phí, giới hạn 10.000/ngày).`)) return;
+    const b = $("#sgSearch"); b.disabled = true; b.textContent = "Đang tìm…";
+    const x = await call("my_search", cid);
+    if (!x.ok) { toast(x.error, 6000); b.disabled = false; b.textContent = "Tìm thêm ngay"; return; }
+    toast(`Tìm được ${x.found} Shorts`); renderSuggest(cid);
+  };
+  $("#mySug .sglist").onclick = async e => {
+    const el = e.target.closest(".sg"), a = e.target.closest("[data-a]")?.dataset.a; if (!el || !a) return;
+    const v = SG.rows.find(x => x.id === el.dataset.id);
+    if (a === "dl") queue([v.url]);
+    else if (a === "open") call("open_url", v.url);
+    else if (a === "detail") openDetail(v.id);
+    else if (a === "used") {
+      await call("my_used", cid, v.id, !v.used);
+      toast(v.used ? "Đã bỏ đánh dấu" : "Đã đánh dấu đã dùng: ẩn khỏi gợi ý"); renderSuggest(cid);
+    }
+  };
+}
 async function renderMine(sync) {
   const box = $("#myDetail"), cid = MY.cur;
   if (!cid) { box.innerHTML = ""; return; }
@@ -869,6 +931,7 @@ async function renderMine(sync) {
       <div><b>${r.median_total != null ? num(r.median_total) : "–"}</b><span>tổng view thường gặp (video ≥ 3 ngày)</span></div>
     </div>
     <div class="muted">App chụp số liệu các video đăng trong 14 ngày ở mỗi lượt thu thập tự động, nên cột 24 giờ / 48 giờ sẽ đầy dần với các video đăng từ hôm nay. “So với thường”: video mới so với mức 24/48 giờ thường gặp; video cũ so với ~10 video đăng gần nó (để không bị lệch vì kênh lớn dần).</div></div>
+  <div id="mySug"></div>
   <div class="card" style="margin-top:12px"><b>Video gần đây</b>
     <div class="tscroll"><table class="ttable"><thead><tr><th></th><th>Tiêu đề</th><th>Đăng</th><th class="n">View</th><th class="n">Sau 24 giờ</th><th class="n">Sau 48 giờ</th><th class="n">So với thường</th></tr></thead><tbody>
     ${vids.map(v => `<tr class="tr" data-id="${esc(v.id)}"><td>${v.thumb ? `<img class="mythumb" loading="lazy" referrerpolicy="no-referrer" src="${esc(v.thumb)}">` : ""}</td>
@@ -884,6 +947,7 @@ async function renderMine(sync) {
     ${r.hours.map(h => `<tr><td>${h.slot}</td><td class="n">${h.n}</td><td class="n">${num(h.median)}</td><td class="n">×${h.lift}</td></tr>`).join("")}</tbody></table></div>
     ${r.hours.length && r.hours.every(h => h.lift >= 0.85 && h.lift <= 1.15) ? `<div class="muted" style="margin-top:6px">Giờ đăng hiện chưa tạo khác biệt rõ: nội dung và tiêu đề quan trọng hơn.</div>` : ""}</div>`;
   $("#myRun").onclick = () => renderMine(true);
+  renderSuggest(cid);
   $$("#myDetail tr[data-id]").forEach(tr => tr.onclick = () => call("open_url", "https://www.youtube.com/watch?v=" + tr.dataset.id));
 }
 

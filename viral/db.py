@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS my_videos (
 CREATE TABLE IF NOT EXISTS my_channels (
     id TEXT PRIMARY KEY, url TEXT, title TEXT, thumb TEXT, uploads TEXT, subs INTEGER, video_count INTEGER,
     total_views INTEGER, added_ts REAL, synced_ts REAL);
+CREATE TABLE IF NOT EXISTS my_kw (channel_id TEXT, query TEXT, weight REAL, enabled INTEGER, added_ts REAL,
+    PRIMARY KEY (channel_id, query));
+CREATE TABLE IF NOT EXISTS my_used (channel_id TEXT, video_id TEXT, ts REAL, PRIMARY KEY (channel_id, video_id));
 CREATE TABLE IF NOT EXISTS my_snaps (video_id TEXT, ts REAL, views INTEGER, likes INTEGER, comments INTEGER,
     PRIMARY KEY (video_id, ts));
 CREATE INDEX IF NOT EXISTS idx_item_snap ON item_snapshots(kind, key, captured_at);

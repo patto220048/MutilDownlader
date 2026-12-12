@@ -506,6 +506,39 @@ class Api:
         mychannel.remove(str(channel_id))
         return {"ok": True}
 
+    def my_suggest(self, channel_id: str, show_used: bool = False, only: str = "") -> dict:
+        from viral import suggest
+        return {"ok": True, **suggest.suggestions(str(channel_id), self._downloaded(), show_used=bool(show_used),
+                                                  only=str(only or "") or None)}
+
+    def my_kw(self, channel_id: str, query: str, add: bool = True) -> dict:
+        from viral import suggest
+        try:
+            (suggest.add_keyword if add else suggest.remove_keyword)(str(channel_id), str(query))
+        except ValueError as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True}
+
+    def my_used(self, channel_id: str, video_id: str, used: bool = True) -> dict:
+        from viral import suggest
+        suggest.mark_used(str(channel_id), str(video_id), bool(used))
+        return {"ok": True}
+
+    def my_search(self, channel_id: str) -> dict:
+        from viral import mychannel, suggest
+        s = self._mgr.settings
+        if not s.get("yt_key"):
+            return {"ok": False, "error": "Cần YouTube API key (Cài đặt → YouTube)."}
+        ch = next((c for c in mychannel.channels() if c["id"] == channel_id), None)
+        if not ch:
+            return {"ok": False, "error": "Không thấy kênh"}
+        logs: list[str] = []
+        try:
+            n = suggest.search(s, ch, log=logs.append, force=True)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e) or type(e).__name__}
+        return {"ok": True, "found": n, "log": logs}
+
     def my_detail(self, channel_id: str, sync: bool = False) -> dict:
         from viral import mychannel
         s = self._mgr.settings

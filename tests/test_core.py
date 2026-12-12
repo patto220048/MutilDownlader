@@ -595,3 +595,35 @@ def test_mychannel_overview_and_remove(vdb):
     mc.remove("UCa")
     assert [c["id"] for c in mc.channels()] == ["UCb"]
     assert not con.execute("SELECT 1 FROM my_snaps WHERE video_id LIKE 'oa%'").fetchone()
+
+
+def test_suggest_keywords_match_and_used(vdb):
+    import time as _t
+    from viral import suggest
+    assert suggest._flat("Thần Đồng") == suggest._flat("#thandong") == "thandong"
+    con = vdb.connect()
+    now = _t.time()
+    con.execute("INSERT INTO my_channels (id, url, title, uploads, added_ts, synced_ts) VALUES ('UCs','u','S','UUs',?,0)", (now,))
+    titles = ["Thần đồng giải rubik siêu nhanh", "Cậu bé thần đồng rubik", "Tuyển thủ rubik thi đấu",
+              "Thần đồng toán học", "Rubik và cái kết", "Rubik 3x3 trong 5 giây"]
+    for i, t in enumerate(titles):
+        con.execute("INSERT INTO my_videos VALUES (?,?,?,?,?,?,?,?,?,?)", (f"sv{i}", "UCs", t, now - (10 - i) * 86400, 16, "", 1000, 0, 0, now))
+    kws = [k for k, _ in suggest.auto_keywords("UCs")]
+    assert "rubik" in kws and "thần đồng" in kws and "giải rubik" not in kws
+    pool = [("p1", "#thandong #rubik giải nhanh", 90, 15000), ("p2", "rubik speed", 95, 60000),
+            ("p3", "nấu ăn ngon", 99, 15000), ("p4", "thần đồng rubik", 80, 15000)]
+    for vid, desc, score, dur in pool:
+        con.execute("INSERT INTO videos (id, url, author_id, description, duration_ms, platform) VALUES (?,?,?,?,?,'tiktok')",
+                    (vid, "https://x/" + vid, "someone", desc, dur))
+        con.execute("INSERT INTO scores (id, platform, score, created_ts, views) VALUES (?,?,?,?,?)", (vid, "tiktok", score, now - 3600, 1))
+    con.execute("INSERT INTO meta VALUES ('scored_at', ?)", (str(now),))
+    con.commit()
+    r = suggest.suggestions("UCs", {"p4"})
+    ids = [x["id"] for x in r["rows"]]
+    assert "p3" not in ids and ids[0] == "p1"            # off-topic out; two keywords + usual length first
+    assert next(x for x in r["rows"] if x["id"] == "p4")["downloaded"]
+    suggest.mark_used("UCs", "p1")
+    assert "p1" not in [x["id"] for x in suggest.suggestions("UCs", set())["rows"]]
+    assert [x["id"] for x in suggest.suggestions("UCs", set(), only="thần đồng")["rows"]] == ["p4"]
+    suggest.remove_keyword("UCs", "rubik")
+    assert "rubik" not in [k["query"] for k in suggest.keywords("UCs")]  # stays removed

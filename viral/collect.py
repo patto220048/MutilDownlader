@@ -181,6 +181,9 @@ def run_once(opts: dict | None = None, log=print, settings: dict | None = None) 
             from viral import mychannel
             try:
                 mychannel.sync(st, log)
+                from viral import suggest
+                for ch in mychannel.channels():  # 🎯 Gợi ý cho kênh: keyword searches, every 12 h
+                    suggest.search(st, ch, log)
             except Exception as e:  # noqa: BLE001 — never fails the pass
                 log(f"Kênh của tôi LỖI {e}")
         con.execute("UPDATE runs SET finished_at=?, videos_seen=?, errors=?, note=? WHERE id=?",
