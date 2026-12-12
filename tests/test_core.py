@@ -577,3 +577,21 @@ def test_mychannel_views_at_and_neighbour_comparison(vdb):
     top = {p["phrase"]: p for p in r["top_phrases"]}
     assert "và cái kết" in top and top["và cái kết"]["lift"] > 2
     assert "thường ngày" not in top  # common to the rest: about the channel level, not a lift
+
+
+def test_mychannel_overview_and_remove(vdb):
+    from viral import mychannel as mc
+    import time as _t
+    con = vdb.connect()
+    now = _t.time()
+    con.execute("INSERT INTO my_channels (id, url, title, uploads, added_ts, synced_ts) VALUES ('UCa','u','A','UUa',?,0)", (now,))
+    con.execute("INSERT INTO my_channels (id, url, title, uploads, added_ts, synced_ts) VALUES ('UCb','u2','B','UUb',?,0)", (now + 1,))
+    for i in range(5):
+        con.execute("INSERT INTO my_videos VALUES (?,?,?,?,?,?,?,?,?,?)", (f"oa{i}", "UCa", "t", now - i * 86400, 10, "", 100 * (i + 1), 0, 0, now))
+        con.execute("INSERT INTO my_snaps VALUES (?,?,?,?,?)", (f"oa{i}", now, 100, 0, 0))
+    con.commit()
+    ov = {o["id"]: o for o in mc.overview()}
+    assert ov["UCa"]["tracked"] == 5 and ov["UCa"]["best"]["id"] == "oa4" and ov["UCb"]["tracked"] == 0
+    mc.remove("UCa")
+    assert [c["id"] for c in mc.channels()] == ["UCb"]
+    assert not con.execute("SELECT 1 FROM my_snaps WHERE video_id LIKE 'oa%'").fetchone()

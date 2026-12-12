@@ -60,6 +60,9 @@ CREATE TABLE IF NOT EXISTS ai_analyses (
 CREATE TABLE IF NOT EXISTS my_videos (
     id TEXT PRIMARY KEY, channel_id TEXT, title TEXT, published_ts REAL, duration INTEGER, thumb TEXT,
     views INTEGER, likes INTEGER, comments INTEGER, updated_ts REAL);
+CREATE TABLE IF NOT EXISTS my_channels (
+    id TEXT PRIMARY KEY, url TEXT, title TEXT, thumb TEXT, uploads TEXT, subs INTEGER, video_count INTEGER,
+    total_views INTEGER, added_ts REAL, synced_ts REAL);
 CREATE TABLE IF NOT EXISTS my_snaps (video_id TEXT, ts REAL, views INTEGER, likes INTEGER, comments INTEGER,
     PRIMARY KEY (video_id, ts));
 CREATE INDEX IF NOT EXISTS idx_item_snap ON item_snapshots(kind, key, captured_at);

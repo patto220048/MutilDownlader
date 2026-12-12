@@ -31,6 +31,7 @@ $$(".nav").forEach(b => b.onclick = () => {
   $$(".nav").forEach(x => x.classList.toggle("active", x === b));
   $$(".tab").forEach(x => x.classList.toggle("active", x.id === "tab-" + b.dataset.tab));
   if (b.dataset.tab === "hist") loadHistory();
+  if (b.dataset.tab === "my") renderMyList();
   if (b.dataset.tab === "viral") viralOpen();
   else viralStop();
   if (b.dataset.tab === "set") { call("ytdlp_version").then(v => ($("#ytv").textContent = v)); refreshViralSettings(); }
@@ -803,25 +804,61 @@ function renderView() {
   if (V.view === "rank") return renderLeaders();
   if (V.view === "ideas") return renderIdeas();
   if (V.view === "acc") return renderAccuracy();
-  if (V.view === "mine") return renderMine();
 }
 
 const vsBadge = (x, basis) => x == null ? "–" : `<span class="vs ${x >= 2 ? "hot" : x >= 1 ? "ok" : x < 0.5 ? "low" : ""}" title="so với mức thường của kênh (${esc(basis)})">×${x >= 10 ? Math.round(x) : x.toFixed(1)}${x >= 2 ? " 🔥" : ""}</span>`;
 const dt = ts => ts ? new Date(ts * 1000).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+const MY = { cur: "" };
+async function renderMyList() {
+  const r = await call("my_overview");
+  const box = $("#myList");
+  const warn = r.has_key ? "" : `<div class="warn">Cần YouTube API key (Cài đặt → YouTube) để thêm và cập nhật kênh.</div>`;
+  if (!r.channels.length) { box.innerHTML = warn + `<div class="muted">Chưa có kênh nào. Dán link kênh ở trên rồi bấm “+ Thêm kênh”.</div>`; $("#myDetail").innerHTML = ""; return; }
+  if (!r.channels.some(c => c.id === MY.cur)) MY.cur = r.channels[0].id;
+  box.innerHTML = warn + `<div class="tscroll"><table class="ttable"><thead><tr><th>Kênh</th><th class="n">Người đăng ký</th><th class="n">Video 7 ngày</th><th class="n">View 7 ngày</th>
+      <th class="n">Video 30 ngày</th><th class="n">View thường gặp*</th><th>Video tốt nhất 7 ngày</th><th></th></tr></thead><tbody>
+    ${r.channels.map(c => `<tr class="tr ${c.id === MY.cur ? "cur" : ""}" data-c="${esc(c.id)}">
+      <td><div class="row" style="gap:8px">${c.thumb ? `<img class="mythumb" style="border-radius:50%" referrerpolicy="no-referrer" src="${esc(c.thumb)}">` : ""}<b style="white-space:nowrap">${esc(c.title || c.url)}</b>
+        ${c.url === r.profile_url ? `<small class="muted" title="Hồ sơ dùng cho ✍️ Viết kịch bản">✍️</small>` : ""}</div></td>
+      <td class="n">${num(c.subs)}</td><td class="n">${c.n7}</td><td class="n">${num(c.views7)}</td><td class="n">${c.n30}</td>
+      <td class="n">${c.median30 != null ? num(c.median30) : "–"}</td><td class="mytitle">${c.best ? esc(c.best.title) + ` <span class="muted">▶ ${num(c.best.views)}</span>` : "–"}</td>
+      <td><button class="btn ghost sm" data-rm="${esc(c.id)}" title="Bỏ theo dõi">✕</button></td></tr>`).join("")}</tbody></table></div>
+    <div class="muted" style="margin-top:4px">* view trung vị của video đăng trong 30 ngày, đã ra ít nhất 3 ngày.</div>`;
+  $$("#myList tr[data-c]").forEach(tr => tr.onclick = e => {
+    if (e.target.closest("[data-rm]")) return;
+    MY.cur = tr.dataset.c; $$("#myList tr[data-c]").forEach(x => x.classList.toggle("cur", x === tr)); renderMine();
+  });
+  $$("#myList [data-rm]").forEach(b => b.onclick = async () => {
+    const c = r.channels.find(x => x.id === b.dataset.rm);
+    if (!confirm(`Bỏ theo dõi kênh “${c.title}”? Số liệu đã lưu của kênh này sẽ bị xoá khỏi app (kênh trên YouTube không bị ảnh hưởng).`)) return;
+    await call("my_remove", c.id); if (MY.cur === c.id) MY.cur = ""; renderMyList();
+  });
+  renderMine();
+}
+$("#myAdd").onclick = async () => {
+  const url = $("#myUrl").value.trim(); if (!url) return toast("Dán link kênh trước");
+  const b = $("#myAdd"); b.disabled = true; b.textContent = "Đang thêm…";
+  const r = await call("my_add", url);
+  b.disabled = false; b.textContent = "+ Thêm kênh";
+  if (!r.ok) return toast(r.error, 6000);
+  $("#myUrl").value = ""; MY.cur = r.id; toast(`Đã thêm kênh ${r.title}`); renderMyList();
+};
+$("#mySyncAll").onclick = async () => {
+  const b = $("#mySyncAll"); b.disabled = true; b.textContent = "Đang cập nhật…";
+  const r = await call("my_overview");
+  for (const c of r.channels || []) await call("my_detail", c.id, true);
+  b.disabled = false; b.textContent = "Cập nhật tất cả"; renderMyList();
+};
 async function renderMine(sync) {
-  const box = $("#vpOther");
+  const box = $("#myDetail"), cid = MY.cur;
+  if (!cid) { box.innerHTML = ""; return; }
   if (sync) { const b = $("#myRun"); if (b) { b.disabled = true; b.textContent = "Đang cập nhật…"; } }
   else box.innerHTML = `<div class="card muted" style="margin-top:12px">Đang tải…</div>`;
-  let r = await call("v_mychannel", !!sync);
-  if (V.view !== "mine") return;
-  if (!r.ok) {
-    box.innerHTML = `<div class="card" style="margin-top:12px">${r.need === "key" ? "Cần YouTube API key (Cài đặt → YouTube)." :
-      "Chưa đặt kênh: vào <b>Cài đặt → Kênh của tôi</b>, dán link kênh YouTube rồi bấm Lưu."}</div>`;
-    return;
-  }
-  if (!r.tracked && !sync) return renderMine(true);  // first visit: fetch right away
+  const r = await call("my_detail", cid, !!sync);
+  if (MY.cur !== cid) return;
+  if (!r.ok) { box.innerHTML = `<div class="card" style="margin-top:12px">${esc(r.error || "Lỗi")}</div>`; return; }
   const vids = r.videos.slice(0, 60);
-  box.innerHTML = `<div class="card" style="margin-top:12px"><div class="row"><b class="grow">📈 Kênh của tôi</b>
+  box.innerHTML = `<div class="card" style="margin-top:12px"><div class="row"><b class="grow">${esc(r.info.title || "Kênh")}</b>
       <span class="muted">${r.synced ? "Cập nhật " + esc(dt(r.synced)) : ""}</span><button class="btn ghost sm" id="myRun">Cập nhật ngay</button></div>
     ${r.error ? `<div style="color:var(--err);margin-top:6px">${esc(r.error)}</div>` : ""}
     <div class="mystats">
@@ -847,7 +884,7 @@ async function renderMine(sync) {
     ${r.hours.map(h => `<tr><td>${h.slot}</td><td class="n">${h.n}</td><td class="n">${num(h.median)}</td><td class="n">×${h.lift}</td></tr>`).join("")}</tbody></table></div>
     ${r.hours.length && r.hours.every(h => h.lift >= 0.85 && h.lift <= 1.15) ? `<div class="muted" style="margin-top:6px">Giờ đăng hiện chưa tạo khác biệt rõ: nội dung và tiêu đề quan trọng hơn.</div>` : ""}</div>`;
   $("#myRun").onclick = () => renderMine(true);
-  $$("#vpOther tr[data-id]").forEach(tr => tr.onclick = () => call("open_url", "https://www.youtube.com/watch?v=" + tr.dataset.id));
+  $$("#myDetail tr[data-id]").forEach(tr => tr.onclick = () => call("open_url", "https://www.youtube.com/watch?v=" + tr.dataset.id));
 }
 
 const rhoText = r => r == null ? "–" : r >= 0.6 ? "mạnh" : r >= 0.4 ? "khá" : r >= 0.2 ? "yếu" : "gần như không";

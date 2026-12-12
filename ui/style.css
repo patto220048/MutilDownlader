@@ -236,3 +236,4 @@ textarea.input { min-height: 90px; resize: vertical; font-family: inherit; }
 #vView { flex-wrap: wrap; }
 #vView button { white-space: nowrap; }
 .aimd hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; }
+#myDetail h4 { margin: 14px 0 4px; font-size: 13px; }

@@ -177,7 +177,7 @@ def run_once(opts: dict | None = None, log=print, settings: dict | None = None) 
             except Exception as e:  # noqa: BLE001
                 errors += 1
                 log(f"YouTube LỖI {e}")
-        if st.get("yt_key") and st.get("my_channel_url"):  # the user's own channel: ~2-4 quota units
+        if st.get("yt_key"):  # the user's own channels (tab 📈 Kênh tôi): ~2-4 quota units each
             from viral import mychannel
             try:
                 mychannel.sync(st, log)

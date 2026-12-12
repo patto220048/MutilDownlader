@@ -12,6 +12,7 @@
   <nav>
     <button class="nav active" data-tab="dl"><span>⤓</span>Tải xuống <em id="badge" hidden></em></button>
     <button class="nav" data-tab="viral"><span>★</span>Săn viral</button>
+    <button class="nav" data-tab="my"><span>📈</span>Kênh tôi</button>
     <button class="nav" data-tab="hist"><span>☰</span>Lịch sử</button>
     <button class="nav" data-tab="set"><span>⚙</span>Cài đặt</button>
   </nav>
@@ -95,7 +96,7 @@
     <div class="row vviews"><div class="seg" id="vView">
       <button data-v="video" class="on">🔥 Video</button><button data-v="sound">🎵 Âm thanh sắp trend</button>
       <button data-v="tag"># Hashtag sắp trend</button><button data-v="rank">🏆 Top theo ngách</button>
-      <button data-v="ideas">⭐ Ý tưởng</button><button data-v="mine">📈 Kênh tôi</button><button data-v="acc">🎯 Độ chính xác</button></div></div>
+      <button data-v="ideas">⭐ Ý tưởng</button><button data-v="acc">🎯 Độ chính xác</button></div></div>
 
     <div id="vpVideo">
     <div id="vHuntBox" class="card vhunt" hidden></div>
@@ -141,6 +142,16 @@
   <div id="wModal" class="modal" hidden><div class="mbox" id="wModalBox"></div></div>
   <!-- popup sửa ý tưởng -->
   <div id="iModal" class="modal" hidden><div class="mbox" id="iModalBox" style="width:min(560px,100%)"></div></div>
+
+  <!-- ======================= KÊNH TÔI ======================= -->
+  <section id="tab-my" class="tab">
+    <div class="card"><div class="row"><b class="grow">📈 Các kênh của tôi</b>
+        <input class="input" id="myUrl" style="width:320px" placeholder="https://www.youtube.com/@tenkenh">
+        <button class="btn primary sm" id="myAdd">+ Thêm kênh</button><button class="btn ghost sm" id="mySyncAll">Cập nhật tất cả</button></div>
+      <div class="muted" style="margin-top:6px">Theo dõi bao nhiêu kênh cũng được (YouTube, dữ liệu công khai qua API key trong Cài đặt). Mỗi lượt thu thập tự động cập nhật mọi kênh, tốn ~2–4 đơn vị quota mỗi kênh. Bấm một kênh để xem chi tiết.</div>
+      <div id="myList" style="margin-top:10px"></div></div>
+    <div id="myDetail"></div>
+  </section>
 
   <!-- ======================= LỊCH SỬ ======================= -->
   <section id="tab-hist" class="tab">

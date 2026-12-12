@@ -483,20 +483,38 @@ class Api:
             return {"ok": False, "error": str(e)}
         return {"ok": True, **r}
 
-    def v_mychannel(self, sync: bool = False) -> dict:
+    def my_overview(self) -> dict:
         from viral import mychannel
         s = self._mgr.settings
-        if not (s.get("my_channel_url") or "").strip():
-            return {"ok": False, "need": "channel"}
+        mychannel._migrate(s)
+        return {"ok": True, "has_key": bool(s.get("yt_key")), "channels": mychannel.overview(),
+                "profile_url": s.get("my_channel_url") or ""}
+
+    def my_add(self, url: str) -> dict:
+        from viral import mychannel
+        s = self._mgr.settings
+        try:
+            r = mychannel.add(s, url)
+            mychannel.sync_all(s, log=lambda *_: None, force=True, only=r["id"])
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e) or type(e).__name__}
+        return {"ok": True, **r}
+
+    def my_remove(self, channel_id: str) -> dict:
+        from viral import mychannel
+        mychannel.remove(str(channel_id))
+        return {"ok": True}
+
+    def my_detail(self, channel_id: str, sync: bool = False) -> dict:
+        from viral import mychannel
+        s = self._mgr.settings
         err = ""
         if sync:
             if not s.get("yt_key"):
-                return {"ok": False, "need": "key"}
-            try:
-                mychannel.sync(s, log=lambda *_: None, force=True)
-            except Exception as e:  # noqa: BLE001
-                err = str(e) or type(e).__name__
-        return {"ok": True, "error": err, **mychannel.summary()}
+                return {"ok": False, "error": "Cần YouTube API key (Cài đặt → YouTube)."}
+            res = mychannel.sync_all(s, log=lambda *_: None, force=True, only=str(channel_id))
+            err = next((x["error"] for x in res if x.get("error")), "")
+        return {"ok": True, "error": err, **mychannel.summary(str(channel_id))}
 
     def v_backtest(self, start: bool = False) -> dict:
         """The last backtest result + the running job's state; start=True launches a new run."""

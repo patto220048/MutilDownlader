@@ -1,12 +1,12 @@
-"""Track the user's own YouTube channel (Settings → Kênh của tôi) and learn what works on it.
+"""Track the user's own YouTube channels (tab 📈 Kênh tôi) and learn what works on each.
 
-sync(): every collection pass (at most once per SYNC_MIN_GAP), list the newest uploads and snapshot
-the stats of videos published in the last TRACK_DAYS. The first sync back-fills up to BACKFILL
-uploads (only their current totals). Cost: ~2–4 YouTube quota units per pass.
+sync_all(): every collection pass, each channel at most once per SYNC_MIN_GAP: list the newest
+uploads and snapshot the stats of videos published in the last TRACK_DAYS. A channel's first sync
+back-fills up to BACKFILL uploads (only their current totals). Cost: ~2–4 quota units per channel.
 
-summary(): views at 24 h / 48 h after publishing (interpolated between snapshots, publish time = 0
-views), each video against the channel's usual level, title phrases and posting hours that do
-better or worse than the channel median.
+summary(channel): views at 24 h / 48 h after publishing (interpolated between snapshots, publish
+time = 0 views), each video against the channel's usual level, title phrases and posting hours that
+do better or worse than the videos published around them. overview(): all channels side by side.
 """
 from __future__ import annotations
 
@@ -39,41 +39,74 @@ def _secs(iso: str) -> int:
     return int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0) if m else 0
 
 
-def _state(key: str, value=None):
-    from viral.youtube import _yt_state
-    return _yt_state("my_" + key, None if value is None else str(value))
+def channels() -> list[dict]:
+    return [dict(r) for r in db.connect().execute("SELECT * FROM my_channels ORDER BY added_ts")]
 
 
-def _uploads(yt, url: str) -> tuple[str, str]:
-    """(channel_id, uploads playlist id) of the channel link, cached per link."""
-    if _state("url") == url and _state("uploads"):
-        return _state("channel"), _state("uploads")
-    m = re.search(r"@([\w.\-]+)", url or "")
-    cid = re.search(r"channel/(UC[\w-]{22})", url or "")
-    if not m and not cid:
-        raise RuntimeError("Link kênh chưa đúng (dạng https://www.youtube.com/@tenkenh).")
-    q = {"id": cid.group(1)} if cid else {"forHandle": "@" + m.group(1)}
-    items = yt._get("channels", 1, part="contentDetails", **q).get("items") or []
-    if not items:
-        raise RuntimeError("Không tìm thấy kênh trên YouTube.")
-    c = items[0]
-    _state("url", url)
-    _state("channel", c["id"])
-    _state("uploads", c["contentDetails"]["relatedPlaylists"]["uploads"])
-    return c["id"], c["contentDetails"]["relatedPlaylists"]["uploads"]
-
-
-def sync(s: dict, log=print, force: bool = False) -> dict:
-    from viral.youtube import YouTube
-    url = (s.get("my_channel_url") or "").strip()
-    if not url or not s.get("yt_key"):
-        return {"skipped": "no channel or key"}
-    last = float(_state("synced") or 0)
-    if not force and time.time() - last < SYNC_MIN_GAP:
-        return {"skipped": "recent"}
-    yt = YouTube(s["yt_key"])
-    cid, up = _uploads(yt, url)
+def _migrate(s: dict) -> None:
+    """The single channel of the first version (Settings my_channel_url) becomes the first tracked one."""
     con = db.connect()
+    if con.execute("SELECT 1 FROM my_channels LIMIT 1").fetchone():
+        return
+    url = (s.get("my_channel_url") or "").strip()
+    old = con.execute("SELECT value FROM yt_state WHERE key='my_channel'").fetchone()
+    up = con.execute("SELECT value FROM yt_state WHERE key='my_uploads'").fetchone()
+    if url and old and up:
+        con.execute("INSERT OR IGNORE INTO my_channels (id, url, title, uploads, added_ts, synced_ts) VALUES (?,?,?,?,?,?)",
+                    (old["value"], url, "", up["value"], time.time(), 0))
+        con.commit()
+
+
+def add(s: dict, url: str) -> dict:
+    """Resolve a channel link and start tracking it (its first sync is done by the caller)."""
+    from viral.youtube import YouTube
+    if not s.get("yt_key"):
+        raise RuntimeError("Cần YouTube API key (Cài đặt → YouTube).")
+    url = (url or "").strip()
+    m = re.search(r"@([\w.\-]+)", url)
+    cid = re.search(r"channel/(UC[\w-]{22})", url)
+    if not m and not cid:
+        raise RuntimeError("Dán link kênh dạng https://www.youtube.com/@tenkenh")
+    q = {"id": cid.group(1)} if cid else {"forHandle": "@" + m.group(1)}
+    items = YouTube(s["yt_key"])._get("channels", 1, part="snippet,statistics,contentDetails", **q).get("items") or []
+    if not items:
+        raise RuntimeError("Không tìm thấy kênh này trên YouTube.")
+    c = items[0]
+    con = db.connect()
+    con.execute("INSERT OR IGNORE INTO my_channels (id, url, title, uploads, added_ts, synced_ts) VALUES (?,?,?,?,?,0)",
+                (c["id"], url, c["snippet"]["title"], c["contentDetails"]["relatedPlaylists"]["uploads"], time.time()))
+    _save_meta(con, c)
+    con.commit()
+    return {"id": c["id"], "title": c["snippet"]["title"]}
+
+
+def _save_meta(con, c: dict) -> None:
+    sn, st = c.get("snippet", {}), c.get("statistics", {})
+    th = sn.get("thumbnails") or {}
+    con.execute("UPDATE my_channels SET title=?, thumb=?, subs=?, video_count=?, total_views=? WHERE id=?",
+                (sn.get("title", ""), (th.get("default") or {}).get("url", ""), int(st.get("subscriberCount") or 0),
+                 int(st.get("videoCount") or 0), int(st.get("viewCount") or 0), c["id"]))
+
+
+def remove(channel_id: str) -> None:
+    con = db.connect()
+    ids = [r["id"] for r in con.execute("SELECT id FROM my_videos WHERE channel_id=?", (channel_id,))]
+    for i in range(0, len(ids), 500):
+        chunk = ids[i:i + 500]
+        con.execute(f"DELETE FROM my_snaps WHERE video_id IN ({','.join('?' * len(chunk))})", chunk)
+    con.execute("DELETE FROM my_videos WHERE channel_id=?", (channel_id,))
+    con.execute("DELETE FROM my_channels WHERE id=?", (channel_id,))
+    con.commit()
+
+
+def sync_channel(s: dict, ch: dict, log=print) -> dict:
+    from viral.youtube import YouTube
+    yt = YouTube(s["yt_key"])
+    cid, up = ch["id"], ch["uploads"]
+    con = db.connect()
+    meta = yt._get("channels", 1, part="snippet,statistics", id=cid).get("items") or []
+    if meta:
+        _save_meta(con, meta[0])
     first = not con.execute("SELECT 1 FROM my_videos WHERE channel_id=? LIMIT 1", (cid,)).fetchone()
     want = BACKFILL if first else 50
     ids, token = [], None
@@ -100,10 +133,32 @@ def sync(s: dict, log=print, force: bool = False) -> dict:
         if views is not None:
             con.execute("INSERT OR REPLACE INTO my_snaps VALUES (?,?,?,?,?)", (v["id"], now, views, likes, comments))
         n += 1
+    con.execute("UPDATE my_channels SET synced_ts=? WHERE id=?", (now, cid))
     con.commit()
-    _state("synced", now)
-    log(f"Kênh của tôi: cập nhật {n} video" + (" (lần đầu: lấy cả video cũ)" if first else ""))
+    log(f"Kênh {ch.get('title') or cid}: cập nhật {n} video" + (" (lần đầu: lấy cả video cũ)" if first else ""))
     return {"channel": cid, "updated": n, "first": first}
+
+
+def sync_all(s: dict, log=print, force: bool = False, only: str | None = None) -> list[dict]:
+    if not s.get("yt_key"):
+        return []
+    _migrate(s)
+    out = []
+    for ch in channels():
+        if only and ch["id"] != only:
+            continue
+        if not force and time.time() - (ch["synced_ts"] or 0) < SYNC_MIN_GAP:
+            continue
+        try:
+            out.append(sync_channel(s, ch, log))
+        except Exception as e:  # noqa: BLE001 — one channel failing must not stop the others
+            log(f"Kênh {ch.get('title') or ch['id']} LỖI {e}")
+            out.append({"channel": ch["id"], "error": str(e)})
+    return out
+
+
+def sync(s: dict, log=print, force: bool = False) -> list[dict]:  # the collector's entry point
+    return sync_all(s, log, force)
 
 
 # ------------------------------------------------------------------ analysis
@@ -141,9 +196,10 @@ def _med(v: list) -> float | None:
 
 def summary(channel_id: str | None = None) -> dict:
     con = db.connect()
-    cid = channel_id or _state("channel")
+    cid = channel_id or next((c["id"] for c in channels()), None)
     if not cid:
         return {"videos": [], "tracked": 0}
+    ch = con.execute("SELECT * FROM my_channels WHERE id=?", (cid,)).fetchone()
     rows = [dict(r) for r in con.execute("SELECT * FROM my_videos WHERE channel_id=? ORDER BY published_ts DESC", (cid,))]
     snaps: dict[str, list] = defaultdict(list)
     for r in con.execute("SELECT s.video_id, s.ts, s.views FROM my_snaps s JOIN my_videos v ON v.id=s.video_id "
@@ -211,4 +267,23 @@ def summary(channel_id: str | None = None) -> dict:
             "median24": med24, "median48": med48, "n24": sum(r["v24"] is not None for r in rows),
             "n48": sum(r["v48"] is not None for r in rows), "week_count": len(week),
             "week_views": sum(r["views"] or 0 for r in week), "videos": rows[:150], "top_phrases": top,
-            "low_phrases": low, "hours": hours, "synced": float(_state("synced") or 0)}
+            "low_phrases": low, "hours": hours, "synced": (ch["synced_ts"] if ch else 0) or 0,
+            "info": dict(ch) if ch else {}}
+
+
+def overview() -> list[dict]:
+    """Every tracked channel side by side: size, last 7 / 30 days, usual views, best recent video."""
+    con = db.connect()
+    now = time.time()
+    out = []
+    for ch in channels():
+        rows = [dict(r) for r in con.execute("SELECT id, title, published_ts, views FROM my_videos WHERE channel_id=?",
+                                             (ch["id"],))]
+        w7 = [r for r in rows if r["published_ts"] and now - r["published_ts"] <= 7 * 86400]
+        w30 = [r for r in rows if r["published_ts"] and now - r["published_ts"] <= 30 * 86400]
+        settled = [r["views"] for r in w30 if now - r["published_ts"] >= SETTLED_DAYS * 86400 and r["views"] is not None]
+        best = max(w7, key=lambda r: r["views"] or 0) if w7 else None
+        out.append({**ch, "tracked": len(rows), "n7": len(w7), "views7": sum(r["views"] or 0 for r in w7),
+                    "n30": len(w30), "views30": sum(r["views"] or 0 for r in w30), "median30": _med(settled),
+                    "best": {"id": best["id"], "title": best["title"], "views": best["views"]} if best else None})
+    return out

@@ -100,11 +100,16 @@ def _first_title(md: str) -> str:
     return ""
 
 
-def _channel_learnings() -> list[str]:
-    """Title phrases that did better / worse on the user's own channel (📈 Kênh tôi), if tracked."""
+def _channel_learnings(url: str = "") -> list[str]:
+    """Title phrases that did better / worse on the profile's channel (📈 Kênh tôi), if it is tracked."""
     try:
         from viral import mychannel
-        m = mychannel.summary()
+        chans = mychannel.channels()
+        key = lambda u: (u or "").lower().rstrip("/").split("?")[0]  # noqa: E731
+        cid = next((c["id"] for c in chans if url and key(c["url"]) == key(url)), None)
+        if not cid:
+            return []
+        m = mychannel.summary(cid)
     except Exception:  # noqa: BLE001 — the script works without it
         return []
     up = [f"“{p['phrase']}” (×{p['lift']})" for p in m.get("top_phrases", [])[:8]]
@@ -135,7 +140,7 @@ def write(video_id: str, s: dict, log=print) -> dict:
     parts = ["# Hồ sơ kênh của tôi", profile]
     if seconds:
         parts.append(f"Độ dài video cần làm: {seconds} giây.")
-    parts += _channel_learnings()
+    parts += _channel_learnings(s.get("my_channel_url") or "")
     facts = ai._facts(v, text, n_frames)
     if old:
         facts = re.sub(r"Khung hình:[^\n]*\n", "Khung hình: không gửi (xem phần phân tích bên dưới).\n", facts)
