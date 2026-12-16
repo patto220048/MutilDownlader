@@ -767,3 +767,40 @@ def test_watch_box_refuses_duplicate_or_mixed_country(vdb):
     assert collect.check_add("Rubik Mỹ", "cubing", "US") == ""
     assert collect.check_add("rubik", "cubing", "") == ""
     assert collect.check_add("x", "!!!", "") == "Hashtag không hợp lệ."
+
+
+def test_watch_page_niches_tags_and_suggestions(vdb):
+    from viral import watch, collect
+    r = watch.add_tags("Làm đẹp", "skincare, #Dưỡng Da, lamdep", "")
+    assert r["added"] == ["skincare", "duongda", "lamdep"] and not r["errors"]
+    r = watch.add_tags("Làm đẹp", "skincare, serum", "US")  # a known niche keeps its country; dup refused
+    assert r["added"] == ["serum"] and len(r["errors"]) == 1
+    con = vdb.connect()
+    assert con.execute("SELECT region FROM watch WHERE tag='serum'").fetchone()[0] == ""
+    watch.add_tags("Beauty Mỹ", "kbeauty", "US")
+    for i in range(4):  # videos of the niche carry #toner (not followed) and generic #fyp
+        con.execute("INSERT INTO videos(id, platform) VALUES(?, 'tiktok')", (f"b{i}",))
+        con.execute("INSERT INTO video_sources VALUES (?,?,?)", (f"b{i}", "skincare", "Làm đẹp"))
+        for t in ("skincare", "toner", "fyp"):
+            con.execute("INSERT INTO video_tags VALUES (?,?)", (f"b{i}", t))
+    con.commit()
+    assert [s["tag"] for s in watch.suggest("Làm đẹp")["items"]] == ["toner"]
+    guess = watch.suggest("Mẹo vặt")
+    assert guess["from"] == "name" and guess["items"][0]["tag"] == "meovat" and guess["items"][0]["guess"]
+    ov = {n["niche"]: n for n in watch.overview()}
+    assert ov["Làm đẹp"]["videos"] == 4 and len(ov["Làm đẹp"]["tags"]) == 4 and ov["Beauty Mỹ"]["region"] == "US"
+    assert watch.overview()[-1]["niche"] == "Beauty Mỹ"  # foreign niches listed last
+    assert not watch.rename("Làm đẹp", "Beauty Mỹ")["ok"]  # cannot merge into another country
+    assert watch.rename("Làm đẹp", "Chăm da")["ok"]
+    assert con.execute("SELECT count(*) FROM video_sources WHERE niche='Chăm da'").fetchone()[0] == 4
+    watch.move_tag("skincare", "Beauty Mỹ")
+    assert tuple(con.execute("SELECT niche, region FROM watch WHERE tag='skincare'").fetchone()) == ("Beauty Mỹ", "US")
+    assert con.execute("SELECT count(*) FROM video_sources WHERE niche='Beauty Mỹ'").fetchone()[0] == 4
+    watch.set_enabled("Chăm da", False)
+    assert {n["niche"]: n["enabled"] for n in watch.overview()}["Chăm da"] == 0
+    assert watch.add_tags("", "x")["ok"] is False
+
+
+def test_split_tags():
+    from viral.watch import split_tags
+    assert split_tags("skincare, #Dưỡng Da;lamdep\n#a #b") == ["skincare", "#Dưỡng Da", "lamdep", "#a", "#b"]

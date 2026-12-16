@@ -263,6 +263,47 @@ class Api:
         from viral import collect
         return {"ok": True, "removed": collect.unfollow_niche(niche)}
 
+    # ---- "Theo dõi tự động" page (viral/watch.py)
+    def v_w_list(self) -> dict:
+        from viral import watch
+        return {"ok": True, "niches": watch.overview(), "home": self._mgr.settings.get("viral_region") or "VN",
+                "pages": self._mgr.settings.get("viral_pages") or 3}
+
+    def v_w_add(self, niche: str, text: str, region: str = "") -> dict:
+        from viral import watch
+        return watch.add_tags(niche, text, region)
+
+    def v_w_rename(self, old: str, new: str) -> dict:
+        from viral import watch
+        return watch.rename(old, new)
+
+    def v_w_enable(self, niche: str, enabled: bool) -> dict:
+        from viral import watch
+        watch.set_enabled(niche, enabled)
+        return {"ok": True}
+
+    def v_w_delete(self, niche: str) -> dict:
+        from viral import collect
+        return {"ok": True, "removed": collect.unfollow_niche(niche)}
+
+    def v_w_move(self, tag: str, niche: str) -> dict:
+        from viral import scoring, watch
+        r = watch.move_tag(tag, niche)
+        scoring.refresh()  # the videos may have changed country
+        return r
+
+    def v_w_suggest(self, niche: str) -> dict:
+        from viral import watch
+        return self._viral_call(watch.suggest, niche)
+
+    def v_w_online(self, seed: str, region: str = "") -> dict:
+        from viral import watch
+        return self._viral_call(watch.suggest_online, seed, region or self._mgr.settings.get("viral_region") or "VN")
+
+    def v_w_sizes(self, tags: list) -> dict:
+        from viral import watch
+        return self._viral_call(watch.sizes, list(tags or []), self._mgr.settings.get("viral_region") or "VN")
+
     def v_watch_set(self, tag: str, enabled=None, niche=None, delete=False) -> dict:
         from viral import db as vdb
         con = vdb.connect()

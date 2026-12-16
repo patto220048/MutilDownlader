@@ -744,45 +744,143 @@ const IDEA_LABEL = { idea: "💡 Ý tưởng", doing: "🎬 Đang làm", done: "
 $$(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) { m.hidden = true; $("#mMedia video")?.pause(); } }));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { $$(".modal").forEach(m => (m.hidden = true)); $("#mMedia video")?.pause(); } });
 
-// ---- watch manager
-async function openWatch() {
-  await loadOverview();
-  const groups = {};
-  for (const w of V.ov.watch) (groups[w.niche || "(không nhãn)"] ||= []).push(w);
-  $("#wModalBox").innerHTML = `<button class="x" data-a="close">×</button><h3>Theo dõi tự động</h3>
-    <div class="muted">Mỗi lượt thu thập lấy ${S.settings.viral_pages || 3} trang (~${(S.settings.viral_pages || 3) * 20} video) của từng hashtag đang bật, rồi chụp lại số liệu tối đa 60 video mới có điểm cao.
-    Tự thu thập: <b>${S.settings.viral_auto ? "bật, mỗi " + S.settings.viral_interval_min + " phút" : "tắt"}</b> (đổi trong Cài đặt → Săn viral).</div>
-    <div class="muted" style="margin-top:6px">Theo dõi TikTok nước khác: thêm hashtag viết bằng tiếng nước đó (vd. <code>lifehack</code>, <code>料理</code>) và chọn nước cho ngách.
-      Video của ngách nước ngoài được chấm điểm riêng, xem bằng ô <b>Nước</b>, không gửi cảnh báo Telegram.</div>
-    <div class="wlist">${Object.entries(groups).map(([n, ws]) => `<div class="whead row"><span class="grow">${esc(n)} · ${ws.length} hashtag</span>
-      <select class="input sm" data-a="nregion" data-n="${esc(n)}">${rgOpts(new Set(ws.map(w => w.region || "")).size === 1 ? ws[0].region || "" : "")}</select></div>` + ws.map(w =>
-      `<div class="wrow" data-t="${esc(w.tag)}"><input type="checkbox" data-a="en" ${w.enabled ? "checked" : ""}><span>#${esc(w.tag)} <small class="muted">${esc(w.source || "")}${w.region ? " · " + esc(rgName(w.region)) : ""}</small></span>
-       <input class="input" data-a="niche" value="${esc(w.niche || "")}"><button class="btn ghost sm" data-a="del">Xoá</button></div>`).join("")).join("") ||
-      `<div class="muted">Chưa theo dõi hashtag nào. Săn một ngách rồi bấm “☆ Theo dõi tự động”.</div>`}</div>
-    <div class="row" style="margin-top:12px"><input id="wNew" class="input grow" placeholder="Thêm hashtag, vd. skincare"><input id="wNewNiche" class="input" style="width:170px" placeholder="Nhãn ngách"><select id="wNewRegion" class="input" style="width:150px" title="Nước của ngách">${rgOpts("")}</select><button class="btn primary sm" data-a="add">Thêm</button></div>
-    <div class="warn" id="wErr" hidden></div>`;
+// ---- watch manager ("Theo dõi tự động"): niches on the left, the chosen niche on the right
+const W = { data: null, cur: null, draft: null, onl: null };
+const wNiche = () => W.draft || (W.data?.niches || []).find(n => n.niche === W.cur) || null;
+const kfmt = x => x == null ? "" : num(x);
+async function openWatch(keep = true) {
+  const r = await call("v_w_list");
+  W.data = r;
+  if (!keep || (!W.draft && !r.niches.some(n => n.niche === W.cur))) W.cur = r.niches[0]?.niche || null;
+  if (!W.cur && !r.niches.length) W.draft = W.draft || { niche: "", region: "", tags: [], draft: true };
+  renderWatch();
   $("#wModal").hidden = false;
 }
-$("#vWatchBtn").onclick = openWatch;
+function wSide() {
+  const home = W.data.niches.filter(n => !n.region), away = W.data.niches.filter(n => n.region);
+  const item = n => `<div class="wn ${!W.draft && n.niche === W.cur ? "on" : ""} ${n.enabled ? "" : "off"}" data-a="pick" data-n="${esc(n.niche)}">
+      <div class="row"><b class="grow">${esc(n.niche)}</b>${n.region ? `<span class="wrg">${esc(rgName(n.region))}</span>` : ""}</div>
+      <small class="muted">${n.tags.length} hashtag · ${num(n.videos)} video${n.recent ? ` · <b>${num(n.recent)}</b> mới 7 ngày` : ""}${n.enabled ? "" : " · tạm dừng"}</small></div>`;
+  return `<button class="btn primary sm" data-a="new" style="width:100%">+ Ngách mới</button>
+    ${W.draft ? `<div class="wn on"><b>${esc(W.draft.niche || "Ngách mới")}</b><br><small class="muted">chưa có hashtag</small></div>` : ""}
+    ${home.length ? `<div class="wsec">${esc(rgName(W.data.home))} · trong nước</div>` + home.map(item).join("") : ""}
+    ${away.length ? `<div class="wsec">Nước khác</div>` + away.map(item).join("") : ""}`;
+}
+function wMain(n) {
+  if (!n) return `<div class="muted">Chọn một ngách bên trái, hoặc bấm “+ Ngách mới”.</div>`;
+  const others = W.data.niches.filter(x => x.niche !== n.niche);
+  const tagRow = t => `<tr data-t="${esc(t.tag)}" class="${t.enabled ? "" : "off"}">
+      <td><input type="checkbox" data-a="ten" ${t.enabled ? "checked" : ""} title="Bật / tạm dừng hashtag này"></td>
+      <td><a href="#" data-a="topen">#${esc(t.tag)}</a> <small class="muted">${esc(t.source)}</small></td>
+      <td class="n">${t.videos ? num(t.videos) + (t.recent ? ` <small class="muted">(${num(t.recent)} mới)</small>` : "") : `<small class="muted">chờ lượt thu thập tới</small>`}</td>
+      <td class="n">${t.tt_videos != null ? `${kfmt(t.tt_videos)} <small class="muted">video</small>` : `<small class="muted">–</small>`}</td>
+      <td><select class="input sm" data-a="tmove"><option value="">Chuyển sang…</option>${others.map(o => `<option value="${esc(o.niche)}">${esc(o.niche)}${o.region ? " · " + esc(rgName(o.region)) : ""}</option>`).join("")}</select></td>
+      <td><button class="btn ghost sm" data-a="tdel" title="Bỏ theo dõi hashtag này">✕</button></td></tr>`;
+  return `<div class="row wedit">
+      <label class="grow">Tên ngách<input class="input" id="wName" value="${esc(n.niche)}" placeholder="vd. Mẹo vặt, Rubik Mỹ"></label>
+      <label>Nước<select class="input" id="wRegion">${rgOpts(n.region || "")}</select></label>
+      ${n.draft ? "" : `<label class="chk" style="align-self:end"><input type="checkbox" id="wEn" ${n.enabled ? "checked" : ""}> Đang theo dõi</label>
+      <button class="btn ghost sm" data-a="ndel" style="align-self:end">Xoá ngách</button>`}</div>
+    ${n.mixed ? `<div class="warn">Ngách này có hashtag của nhiều nước. Chọn lại ô Nước để đưa cả ngách về một nước.</div>` : ""}
+    ${n.region ? `<div class="muted" style="margin-top:6px">Ngách nước ngoài: dùng hashtag viết bằng tiếng nước đó. Video được chấm điểm riêng, xem bằng ô Nước, không gửi Telegram.</div>` : ""}
+    <h4>Hashtag ${n.tags.length ? `<small class="muted">(${n.tags.length})</small>` : ""}</h4>
+    ${n.tags.length ? `<div class="tscroll"><table class="ttable wtags"><thead><tr><th></th><th>Hashtag</th><th class="n">Video đã lấy</th><th class="n">Trên TikTok</th><th></th><th></th></tr></thead>
+      <tbody>${n.tags.map(tagRow).join("")}</tbody></table></div>
+      <div class="row" style="margin-top:6px"><span class="muted grow">“Trên TikTok” = tổng số video dùng hashtag. Hashtag càng lớn càng nhiều video, nhưng dễ lẫn nội dung không liên quan.</span>
+      <button class="btn ghost sm" data-a="sizes">Cập nhật số trên TikTok</button></div>` : `<div class="muted">Chưa có hashtag. Thêm ở ô dưới hoặc bấm một gợi ý.</div>`}
+    <div class="row" style="margin-top:10px"><input id="wAdd" class="input grow" placeholder="Thêm hashtag, nhiều cái cách nhau bằng dấu phẩy: skincare, duongda, #lamdep">
+      <button class="btn primary sm" data-a="add">Thêm</button></div>
+    <div class="warn" id="wErr" hidden></div>
+    <h4>💡 Gợi ý hashtag</h4>
+    <div class="muted" id="wSugNote">Đang tìm…</div><div class="chips" id="wSug"></div>
+    <div class="row" style="margin-top:8px"><span class="muted grow" id="wOnlNote">Tìm thêm từ 30 video mới trên TikTok của một hashtag (2 lượt gọi TikTok).</span>
+      <input id="wSeed" class="input" style="width:170px" placeholder="hashtag gốc" value="${esc(n.tags[0]?.tag || "")}">
+      <button class="btn ghost sm" data-a="online">🔎 Tìm trên TikTok</button></div>
+    <div class="chips" id="wOnl" style="margin-top:6px"></div>`;
+}
+const sugChip = s => `<button class="chip sug" data-a="sadd" data-t="${esc(s.tag)}" title="Bấm để thêm vào ngách">+ #${esc(s.tag)}${s.guess ? ` <small>đoán từ tên</small>` : ` <small>${s.n} video${s.median_views ? " · " + kfmt(s.median_views) + " view" : ""}</small>`}</button>`;
+async function loadSuggest(n) {
+  const name = n.draft ? n.niche : n.niche;
+  if (!name) { $("#wSugNote").textContent = "Đặt tên ngách để có gợi ý."; return; }
+  const r = await call("v_w_suggest", name);
+  if (wNiche() !== n) return;
+  const items = r.items || [];
+  $("#wSugNote").textContent = !items.length ? "Chưa có gợi ý. Thử “Tìm trên TikTok” bên dưới."
+    : r.from === "data" ? "Hashtag hay đi kèm trên các video của ngách này mà bạn chưa theo dõi (số video · view trung vị). Bấm để thêm."
+    : "Đoán từ tên ngách (chưa kiểm tra). Bấm để thêm, hoặc tìm trên TikTok cho chắc.";
+  $("#wSug").innerHTML = items.map(sugChip).join("");
+}
+function renderWatch() {
+  const n = wNiche();
+  $("#wModalBox").classList.add("wide");
+  $("#wModalBox").innerHTML = `<button class="x" data-a="close">×</button><h3>Theo dõi tự động</h3>
+    <div class="muted">Mỗi lượt thu thập lấy ${W.data.pages} trang (~${W.data.pages * 20} video) của từng hashtag đang bật.
+      Tự thu thập: <b>${S.settings.viral_auto ? "bật, mỗi " + S.settings.viral_interval_min + " phút" : "tắt"}</b> (Cài đặt → Săn viral).</div>
+    <div class="wgrid"><div class="wside">${wSide()}</div><div class="wmain">${wMain(n)}</div></div>`;
+  if (n) { loadSuggest(n); showOnline(n); }
+}
+function showOnline(n) {
+  const o = W.onl; if (!o || o.niche !== (n.draft ? "" : n.niche) && o.niche !== n.niche) return;
+  const have = new Set((n.tags || []).map(x => x.tag)), items = o.items.filter(s => !have.has(s.tag));
+  $("#wSeed").value = o.seed;
+  $("#wOnlNote").textContent = items.length ? `Hashtag hay đi kèm #${o.seed} trên TikTok (số video trong 30 · view trung vị):` : `Đã thêm hết gợi ý của #${o.seed}.`;
+  $("#wOnl").innerHTML = items.map(sugChip).join("");
+}
+async function wAdd(text) {
+  const n = wNiche(); if (!n || !text.trim()) return;
+  const name = n.draft ? ($("#wName").value.trim()) : n.niche;
+  if (!name) { $("#wErr").textContent = "Đặt tên ngách trước."; $("#wErr").hidden = false; $("#wName").focus(); return; }
+  const r = await call("v_w_add", name, text, n.draft ? $("#wRegion").value : n.region);
+  if (r.added?.length) { toast(`Đã thêm ${r.added.map(t => "#" + t).join(", ")} vào “${name}”`); W.draft = null; W.cur = name; await openWatch(); loadOverview(); }
+  if (r.errors?.length) { $("#wErr").innerHTML = r.errors.map(esc).join("<br>"); $("#wErr").hidden = false; }
+}
+$("#vWatchBtn").onclick = () => openWatch();
 $("#wModalBox").addEventListener("click", async e => {
-  const a = e.target.closest("[data-a]")?.dataset.a; const row = e.target.closest(".wrow"); const t = row?.dataset.t;
-  if (a === "close") { $("#wModal").hidden = true; return; }
-  if (a === "del") { await call("v_watch_set", t, null, null, true); openWatch(); }
-  if (a === "en") await call("v_watch_set", t, e.target.checked, null, false);
-  if (a === "add") {
-    const tag = $("#wNew").value.trim(); if (!tag) return;
-    const rg = $("#wNewRegion").value, niche = $("#wNewNiche").value.trim() || tag.replace(/^#/, "");
-    const r = await call("v_follow", niche, [tag], rg);
-    if (!r.ok) { $("#wErr").textContent = r.error; $("#wErr").hidden = false; return; }
-    toast(`Đã thêm #${tag.replace(/^#/, "")} vào ngách “${niche}”${rg ? " · " + rgName(rg) : ""}`); openWatch();
+  const el = e.target.closest("[data-a]"); if (!el) return;
+  const a = el.dataset.a, n = wNiche(), t = el.closest("tr")?.dataset.t;
+  if (a === "close") { $("#wModal").hidden = true; $("#wModalBox").classList.remove("wide"); return; }
+  if (a === "pick") { W.draft = null; W.cur = el.dataset.n; renderWatch(); }
+  if (a === "new") { W.draft = { niche: "", region: "", tags: [], draft: true }; renderWatch(); $("#wName").focus(); }
+  if (a === "add") wAdd($("#wAdd").value);
+  if (a === "sadd") { el.disabled = true; await wAdd(el.dataset.t); }
+  if (a === "topen") { e.preventDefault(); call("open_url", "https://www.tiktok.com/tag/" + encodeURIComponent(t)); }
+  if (a === "tdel" && confirm(`Bỏ theo dõi #${t}? Video đã lấy vẫn giữ lại.`)) { await call("v_watch_set", t, null, null, true); openWatch(); loadOverview(); }
+  if (a === "ndel" && confirm(`Xoá ngách “${n.niche}” (${n.tags.length} hashtag)? Video đã lấy vẫn giữ lại.`)) {
+    await call("v_w_delete", n.niche); W.cur = null; openWatch(false); loadOverview();
+  }
+  if (a === "sizes") {
+    el.disabled = true; el.textContent = "Đang hỏi TikTok…";
+    const r = await call("v_w_sizes", n.tags.map(x => x.tag));
+    if (!r.ok) toast(r.error); openWatch();
+  }
+  if (a === "online") {
+    const seed = $("#wSeed").value.trim() || n.niche; el.disabled = true; $("#wOnlNote").textContent = "Đang lấy 30 video của #" + seed + "…";
+    const r = await call("v_w_online", seed, n.draft ? $("#wRegion").value : n.region);
+    el.disabled = false;
+    if (!r.ok) { $("#wOnlNote").textContent = "✗ " + r.error; return; }
+    W.onl = { niche: n.draft ? ($("#wName").value.trim() || "") : n.niche, seed: r.seed, items: [{ tag: r.seed, n: 30 }, ...r.items] };
+    showOnline(n);
+    if (!r.items.length) $("#wOnlNote").textContent = `Không thấy hashtag nào hay đi kèm #${r.seed}.`;
   }
 });
+$("#wModalBox").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "wAdd") wAdd(e.target.value); });
 $("#wModalBox").addEventListener("change", async e => {
-  if (e.target.dataset.a === "nregion") {
-    await call("v_niche_region", e.target.dataset.n, e.target.value);
-    toast(e.target.value ? `Ngách này giờ tính là ${rgName(e.target.value)}` : "Ngách này giờ tính là trong nước"); loadOverview(); return;
+  const n = wNiche(); if (!n) return;
+  const id = e.target.id, a = e.target.dataset.a, t = e.target.closest("tr")?.dataset.t;
+  if (id === "wName") {
+    if (n.draft) { n.niche = e.target.value.trim(); return loadSuggest(n); }
+    const r = await call("v_w_rename", n.niche, e.target.value);
+    if (!r.ok) { toast(r.error); e.target.value = n.niche; return; }
+    W.cur = e.target.value.trim(); toast(r.merged ? "Đã gộp vào ngách có sẵn" : "Đã đổi tên ngách"); openWatch(); loadOverview();
   }
-  if (e.target.dataset.a === "niche") { await call("v_watch_set", e.target.closest(".wrow").dataset.t, null, e.target.value, false); toast("Đã đổi nhãn ngách"); }
+  if (id === "wRegion") {
+    if (n.draft) { n.region = e.target.value; return; }
+    await call("v_niche_region", n.niche, e.target.value);
+    toast(e.target.value ? `“${n.niche}” giờ tính là ${rgName(e.target.value)}` : `“${n.niche}” giờ tính là trong nước`); openWatch(); loadOverview();
+  }
+  if (id === "wEn") { await call("v_w_enable", n.niche, e.target.checked); toast(e.target.checked ? "Đã bật lại ngách" : "Đã tạm dừng ngách"); openWatch(); }
+  if (a === "ten") { await call("v_watch_set", t, e.target.checked, null, false); openWatch(); }
+  if (a === "tmove" && e.target.value) { await call("v_w_move", t, e.target.value); toast(`Đã chuyển #${t} sang “${e.target.value}”`); openWatch(); loadOverview(); }
 });
 
 // ---- settings: import + Windows task
