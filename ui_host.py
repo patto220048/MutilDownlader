@@ -244,7 +244,13 @@ class Api:
                                                       cookie=s.get("tiktok_cookie", "")))
 
     def v_follow(self, niche: str, tags: list, region=None) -> dict:
+        """region None = from a hunt (keeps the niche's country); a string = the watch box, which is checked."""
         from viral import collect
+        if region is not None:
+            for t in tags or []:
+                err = collect.check_add(niche, t, region)
+                if err:
+                    return {"ok": False, "error": err}
         return {"ok": True, "added": collect.follow(niche, list(tags or []), region)}
 
     def v_niche_region(self, niche: str, region: str = "") -> dict:

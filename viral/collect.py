@@ -293,6 +293,26 @@ def follow(niche: str, tags: list[str], region: str | None = None) -> int:
     return n
 
 
+def check_add(niche: str, tag: str, region: str) -> str:
+    """Why a hashtag typed into the watch box cannot be added as asked ('' = fine).
+    A TikTok hashtag is one worldwide feed: following it twice, or for two countries, gives nothing new."""
+    con = db.connect()
+    t = to_tag(tag)
+    if not t:
+        return "Hashtag không hợp lệ."
+    region = (region or "").upper()
+    old = con.execute("SELECT niche, COALESCE(region, '') FROM watch WHERE tag=?", (t,)).fetchone()
+    if old:
+        where = f"ngách “{old[0]}”" + (f" ({old[1]})" if old[1] else "")
+        return (f"#{t} đã có trong {where}. Một hashtag TikTok cho cùng một danh sách video ở mọi nước, nên không "
+                f"theo dõi lần nữa được. Muốn lấy video của nước khác, dùng hashtag viết bằng tiếng nước đó.")
+    nr = con.execute("SELECT DISTINCT COALESCE(region, '') FROM watch WHERE niche=?", (niche,)).fetchall()
+    if nr and {r[0] for r in nr} != {region}:
+        return (f"Ngách “{niche}” đang tính cho nước khác. Đặt nhãn ngách mới, hoặc đổi nước của cả ngách "
+                f"ở ô chọn bên phải tên ngách.")
+    return ""
+
+
 def set_niche_region(niche: str, region: str) -> int:
     con = db.connect()
     n = con.execute("UPDATE watch SET region=? WHERE niche=?", ((region or "").upper(), niche)).rowcount

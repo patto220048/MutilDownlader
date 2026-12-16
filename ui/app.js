@@ -755,11 +755,12 @@ async function openWatch() {
     <div class="muted" style="margin-top:6px">Theo dõi TikTok nước khác: thêm hashtag viết bằng tiếng nước đó (vd. <code>lifehack</code>, <code>料理</code>) và chọn nước cho ngách.
       Video của ngách nước ngoài được chấm điểm riêng, xem bằng ô <b>Nước</b>, không gửi cảnh báo Telegram.</div>
     <div class="wlist">${Object.entries(groups).map(([n, ws]) => `<div class="whead row"><span class="grow">${esc(n)} · ${ws.length} hashtag</span>
-      <select class="input sm" data-a="nregion" data-n="${esc(n)}">${rgOpts(ws[0].region || "")}</select></div>` + ws.map(w =>
-      `<div class="wrow" data-t="${esc(w.tag)}"><input type="checkbox" data-a="en" ${w.enabled ? "checked" : ""}><span>#${esc(w.tag)} <small class="muted">${esc(w.source || "")}</small></span>
+      <select class="input sm" data-a="nregion" data-n="${esc(n)}">${rgOpts(new Set(ws.map(w => w.region || "")).size === 1 ? ws[0].region || "" : "")}</select></div>` + ws.map(w =>
+      `<div class="wrow" data-t="${esc(w.tag)}"><input type="checkbox" data-a="en" ${w.enabled ? "checked" : ""}><span>#${esc(w.tag)} <small class="muted">${esc(w.source || "")}${w.region ? " · " + esc(rgName(w.region)) : ""}</small></span>
        <input class="input" data-a="niche" value="${esc(w.niche || "")}"><button class="btn ghost sm" data-a="del">Xoá</button></div>`).join("")).join("") ||
       `<div class="muted">Chưa theo dõi hashtag nào. Săn một ngách rồi bấm “☆ Theo dõi tự động”.</div>`}</div>
-    <div class="row" style="margin-top:12px"><input id="wNew" class="input grow" placeholder="Thêm hashtag, vd. skincare"><input id="wNewNiche" class="input" style="width:170px" placeholder="Nhãn ngách"><select id="wNewRegion" class="input" style="width:150px" title="Nước của ngách">${rgOpts("")}</select><button class="btn primary sm" data-a="add">Thêm</button></div>`;
+    <div class="row" style="margin-top:12px"><input id="wNew" class="input grow" placeholder="Thêm hashtag, vd. skincare"><input id="wNewNiche" class="input" style="width:170px" placeholder="Nhãn ngách"><select id="wNewRegion" class="input" style="width:150px" title="Nước của ngách">${rgOpts("")}</select><button class="btn primary sm" data-a="add">Thêm</button></div>
+    <div class="warn" id="wErr" hidden></div>`;
   $("#wModal").hidden = false;
 }
 $("#vWatchBtn").onclick = openWatch;
@@ -770,8 +771,10 @@ $("#wModalBox").addEventListener("click", async e => {
   if (a === "en") await call("v_watch_set", t, e.target.checked, null, false);
   if (a === "add") {
     const tag = $("#wNew").value.trim(); if (!tag) return;
-    const rg = $("#wNewRegion").value;
-    await call("v_follow", $("#wNewNiche").value.trim() || tag.replace(/^#/, ""), [tag], rg || null); openWatch();
+    const rg = $("#wNewRegion").value, niche = $("#wNewNiche").value.trim() || tag.replace(/^#/, "");
+    const r = await call("v_follow", niche, [tag], rg);
+    if (!r.ok) { $("#wErr").textContent = r.error; $("#wErr").hidden = false; return; }
+    toast(`Đã thêm #${tag.replace(/^#/, "")} vào ngách “${niche}”${rg ? " · " + rgName(rg) : ""}`); openWatch();
   }
 });
 $("#wModalBox").addEventListener("change", async e => {

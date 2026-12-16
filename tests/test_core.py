@@ -757,3 +757,13 @@ def test_tiktok_niche_for_another_country(vdb):
     collect.set_niche_region("Nấu ăn Nhật", "")  # back home
     scoring.refresh()
     assert con.execute("SELECT region FROM scores WHERE id='j3'").fetchone()[0] == ""
+
+
+def test_watch_box_refuses_duplicate_or_mixed_country(vdb):
+    from viral import collect
+    collect.follow("rubik", ["rubik", "speedcubing"])
+    assert "đã có trong ngách “rubik”" in collect.check_add("rubik", "#Rubik", "US")
+    assert "đang tính cho nước khác" in collect.check_add("rubik", "cubing", "US")
+    assert collect.check_add("Rubik Mỹ", "cubing", "US") == ""
+    assert collect.check_add("rubik", "cubing", "") == ""
+    assert collect.check_add("x", "!!!", "") == "Hashtag không hợp lệ."
