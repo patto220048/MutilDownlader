@@ -215,7 +215,8 @@ def parse_keywords(text: str) -> list[dict]:
 def keywords(s: dict) -> list[dict]:
     kws = parse_keywords(s.get("yt_keywords", ""))
     if s.get("yt_watch_niches", True):
-        for (niche,) in db.connect().execute("SELECT DISTINCT niche FROM watch WHERE enabled=1 AND niche != ''"):
+        for (niche,) in db.connect().execute(  # a niche followed for another country is a TikTok tag list
+                "SELECT DISTINCT niche FROM watch WHERE enabled=1 AND niche != '' AND COALESCE(region, '')=''"):
             kws.append({"query": niche, "niche": niche})
     seen, out = set(), []
     for k in kws:

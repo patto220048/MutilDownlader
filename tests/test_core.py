@@ -720,3 +720,40 @@ def test_extra_regions_setting_and_trending_per_country(vdb, monkeypatch):
     assert [c for c in calls if c[1] is None] == [("VN", None), ("US", None), ("JP", None)]
     assert len(calls) == 3 * len(youtube.TREND_CATS)  # a missing category chart is skipped, not fatal
     assert set(res["regions"]) == {"VN", "US", "JP"} and res["errors"] == 0
+
+
+def test_to_tag_keeps_non_latin_scripts():
+    from viral.collect import to_tag
+    assert to_tag("#Ẩm Thực") == "amthuc" and to_tag("Đà Lạt!") == "dalat"
+    assert to_tag("#料理") == "料理" and to_tag("ペット") == "ペット" and to_tag("#อาหาร") == "อาหาร"
+    assert to_tag("#먹방") == "먹방" and to_tag("LifeHack") == "lifehack"
+
+
+def test_tiktok_niche_for_another_country(vdb):
+    import time as _t
+    from viral import collect, scoring, service, notify, youtube
+    collect.follow("Ẩm thực", ["amthuc"])
+    collect.follow("Nấu ăn Nhật", ["料理"], "jp")
+    collect.follow("Nấu ăn Nhật", ["#和食"])  # a later hunt keeps the niche's country
+    con = vdb.connect()
+    assert dict(con.execute("SELECT tag, region FROM watch").fetchall()) == {"amthuc": "", "料理": "JP", "和食": "JP"}
+    now = _t.time()
+    for i in range(10):
+        for vid, tag, niche, mult in ((f"v{i}", "amthuc", "Ẩm thực", 1), (f"j{i}", "料理", "Nấu ăn Nhật", 500)):
+            con.execute("INSERT INTO videos(id, platform, created_at) VALUES(?,?,?)",
+                        (vid, "tiktok", vdb.ts_iso(now - 10 * 3600)))
+            con.execute("INSERT INTO video_sources VALUES (?,?,?)", (vid, tag, niche))
+            con.execute("INSERT INTO snapshots(video_id, captured_at, views) VALUES(?,?,?)",
+                        (vid, vdb.ts_iso(now - 3600), (i + 1) * 1000 * mult))
+    con.commit()
+    scoring.refresh()
+    reg = dict(con.execute("SELECT id, region FROM scores").fetchall())
+    assert reg["j3"] == "JP" and reg["v3"] == ""
+    f = {"platform": "tiktok", "days": 0}
+    assert {r["id"] for r in service.list_videos(f, set())["rows"]} == {f"v{i}" for i in range(10)}
+    assert len(service.list_videos({**f, "region": "JP"}, set())["rows"]) == 10
+    assert all(r["id"].startswith("v") for r in notify._rows("1=1", (), "s.score DESC", 50))
+    assert "Nấu ăn Nhật" not in {k["query"] for k in youtube.keywords({"yt_watch_niches": True})}
+    collect.set_niche_region("Nấu ăn Nhật", "")  # back home
+    scoring.refresh()
+    assert con.execute("SELECT region FROM scores WHERE id='j3'").fetchone()[0] == ""

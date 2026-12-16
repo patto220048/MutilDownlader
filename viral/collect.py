@@ -45,9 +45,16 @@ class Breaker:
 
 
 def to_tag(text: str) -> str:
-    s = text.strip().lstrip("#").lower().replace("đ", "d")
-    s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-    return re.sub(r"[^a-z0-9_]", "", s)
+    """'#Ẩm Thực' -> 'amthuc' (Vietnamese hashtags are written without accents); other scripts are kept
+    as they are ('#料理' -> '料理', '#อาหาร' -> 'อาหาร')."""
+    out = []
+    for c in text.strip().lstrip("#").lower().replace("đ", "d"):
+        o = ord(c)
+        if o < 0x250 or 0x1E00 <= o <= 0x1EFF:  # Latin (incl. Vietnamese): strip accents, keep a-z 0-9 _
+            out += [x for x in unicodedata.normalize("NFKD", c) if x.isascii() and (x.isalnum() or x == "_")]
+        elif c.isalnum() or unicodedata.category(c) in ("Mn", "Mc"):  # CJK, Thai, Hangul... with their marks
+            out.append(c)
+    return "".join(out)
 
 
 # ------------------------------------------------------------------ state shown in the UI
@@ -269,14 +276,26 @@ def hunt(keyword: str, region: str = "VN", pages: int = 3, expand: int = 3, labe
     return out
 
 
-def follow(niche: str, tags: list[str]) -> int:
+def follow(niche: str, tags: list[str], region: str | None = None) -> int:
+    """region None keeps the niche's country (a hunt adding tags to a US niche stays US); '' = home."""
     con = db.connect()
+    if region is None:
+        r = con.execute("SELECT region FROM watch WHERE niche=? AND COALESCE(region, '') != '' LIMIT 1",
+                        (niche,)).fetchone()
+        region = r[0] if r else ""
     n = 0
     for t in tags:
         t = to_tag(t)
         if t:
-            n += con.execute("INSERT OR REPLACE INTO watch (tag, niche, source, enabled, added_at) VALUES "
-                             "(?,?,'hunt',1,?)", (t, niche, db.now_iso())).rowcount
+            n += con.execute("INSERT OR REPLACE INTO watch (tag, niche, source, enabled, added_at, region) VALUES "
+                             "(?,?,'hunt',1,?,?)", (t, niche, db.now_iso(), (region or "").upper())).rowcount
+    con.commit()
+    return n
+
+
+def set_niche_region(niche: str, region: str) -> int:
+    con = db.connect()
+    n = con.execute("UPDATE watch SET region=? WHERE niche=?", ((region or "").upper(), niche)).rowcount
     con.commit()
     return n
 

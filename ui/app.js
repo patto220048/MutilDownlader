@@ -382,6 +382,8 @@ const TREND = { up: "🚀", down: "📉", flat: "", "": "" };
 const RG = { VN: "🇻🇳 Việt Nam", US: "🇺🇸 Mỹ", GB: "🇬🇧 Anh", JP: "🇯🇵 Nhật", KR: "🇰🇷 Hàn", TH: "🇹🇭 Thái Lan", ID: "🇮🇩 Indonesia",
   SG: "🇸🇬 Singapore", PH: "🇵🇭 Philippines", IN: "🇮🇳 Ấn Độ", TW: "🇹🇼 Đài Loan", BR: "🇧🇷 Brazil", MX: "🇲🇽 Mexico", DE: "🇩🇪 Đức", FR: "🇫🇷 Pháp" };
 const rgName = c => RG[c] || c;
+const rgOpts = cur => `<option value="">${esc(rgName((S.settings || {}).viral_region || "VN"))} (trong nước)</option>` +
+  Object.keys(RG).filter(c => c !== ((S.settings || {}).viral_region || "VN")).map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(rgName(c))}</option>`).join("");
 function filters() {
   return {
     region: $("#fRegion").value, platform: $("#fPlat .on").dataset.v, niche: $("#fNiche").value, by_niche: $("#fScale .on").dataset.v === "1", days: +$("#fDays").value,
@@ -750,11 +752,14 @@ async function openWatch() {
   $("#wModalBox").innerHTML = `<button class="x" data-a="close">×</button><h3>Theo dõi tự động</h3>
     <div class="muted">Mỗi lượt thu thập lấy ${S.settings.viral_pages || 3} trang (~${(S.settings.viral_pages || 3) * 20} video) của từng hashtag đang bật, rồi chụp lại số liệu tối đa 60 video mới có điểm cao.
     Tự thu thập: <b>${S.settings.viral_auto ? "bật, mỗi " + S.settings.viral_interval_min + " phút" : "tắt"}</b> (đổi trong Cài đặt → Săn viral).</div>
-    <div class="wlist">${Object.entries(groups).map(([n, ws]) => `<div class="whead">${esc(n)} · ${ws.length} hashtag</div>` + ws.map(w =>
+    <div class="muted" style="margin-top:6px">Theo dõi TikTok nước khác: thêm hashtag viết bằng tiếng nước đó (vd. <code>lifehack</code>, <code>料理</code>) và chọn nước cho ngách.
+      Video của ngách nước ngoài được chấm điểm riêng, xem bằng ô <b>Nước</b>, không gửi cảnh báo Telegram.</div>
+    <div class="wlist">${Object.entries(groups).map(([n, ws]) => `<div class="whead row"><span class="grow">${esc(n)} · ${ws.length} hashtag</span>
+      <select class="input sm" data-a="nregion" data-n="${esc(n)}">${rgOpts(ws[0].region || "")}</select></div>` + ws.map(w =>
       `<div class="wrow" data-t="${esc(w.tag)}"><input type="checkbox" data-a="en" ${w.enabled ? "checked" : ""}><span>#${esc(w.tag)} <small class="muted">${esc(w.source || "")}</small></span>
        <input class="input" data-a="niche" value="${esc(w.niche || "")}"><button class="btn ghost sm" data-a="del">Xoá</button></div>`).join("")).join("") ||
       `<div class="muted">Chưa theo dõi hashtag nào. Săn một ngách rồi bấm “☆ Theo dõi tự động”.</div>`}</div>
-    <div class="row" style="margin-top:12px"><input id="wNew" class="input grow" placeholder="Thêm hashtag, vd. skincare"><input id="wNewNiche" class="input" style="width:170px" placeholder="Nhãn ngách"><button class="btn primary sm" data-a="add">Thêm</button></div>`;
+    <div class="row" style="margin-top:12px"><input id="wNew" class="input grow" placeholder="Thêm hashtag, vd. skincare"><input id="wNewNiche" class="input" style="width:170px" placeholder="Nhãn ngách"><select id="wNewRegion" class="input" style="width:150px" title="Nước của ngách">${rgOpts("")}</select><button class="btn primary sm" data-a="add">Thêm</button></div>`;
   $("#wModal").hidden = false;
 }
 $("#vWatchBtn").onclick = openWatch;
@@ -765,10 +770,15 @@ $("#wModalBox").addEventListener("click", async e => {
   if (a === "en") await call("v_watch_set", t, e.target.checked, null, false);
   if (a === "add") {
     const tag = $("#wNew").value.trim(); if (!tag) return;
-    await call("v_follow", $("#wNewNiche").value.trim() || tag.replace(/^#/, ""), [tag]); openWatch();
+    const rg = $("#wNewRegion").value;
+    await call("v_follow", $("#wNewNiche").value.trim() || tag.replace(/^#/, ""), [tag], rg || null); openWatch();
   }
 });
 $("#wModalBox").addEventListener("change", async e => {
+  if (e.target.dataset.a === "nregion") {
+    await call("v_niche_region", e.target.dataset.n, e.target.value);
+    toast(e.target.value ? `Ngách này giờ tính là ${rgName(e.target.value)}` : "Ngách này giờ tính là trong nước"); loadOverview(); return;
+  }
   if (e.target.dataset.a === "niche") { await call("v_watch_set", e.target.closest(".wrow").dataset.t, null, e.target.value, false); toast("Đã đổi nhãn ngách"); }
 });
 

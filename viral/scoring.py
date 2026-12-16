@@ -50,13 +50,21 @@ def pct_rank(values: list) -> list:
 FOREIGN = "yt:trending:"
 
 
-def region_of(srcs: str | None) -> str:
-    """'' = the home country. A video only ever found in another country's YouTube chart
-    (source 'yt:trending:US') belongs to that country; seen at home too, it counts as home."""
-    parts = [p for p in (srcs or "").split(",") if p]
-    if parts and all(p.startswith(FOREIGN) for p in parts):
-        return sorted(parts)[0][len(FOREIGN):]
-    return ""
+def region_of(srcs: str | None, tag_region: dict | None = None) -> str:
+    """'' = the home country. A video only ever found abroad -- another country's YouTube chart
+    (source 'yt:trending:US') or a hashtag followed for another country (watch.region) -- belongs to
+    that country; seen at home too, it counts as home."""
+    regs = []
+    for p in (srcs or "").split(","):
+        if not p:
+            continue
+        if p.startswith(FOREIGN):
+            regs.append(p[len(FOREIGN):])
+        elif tag_region and tag_region.get(p):
+            regs.append(tag_region[p])
+        else:
+            return ""
+    return sorted(regs)[0] if regs else ""
 
 
 def _load(con, now: float, as_of: bool = False):
@@ -76,6 +84,7 @@ def _load(con, now: float, as_of: bool = False):
                   (SELECT group_concat(DISTINCT s.hashtag) FROM video_sources s WHERE s.video_id=v.id) AS srcs
            FROM videos v LEFT JOIN authors a ON a.id=v.author_id"""
     tcache: dict[str, float] = {}
+    tag_region = {t: r for t, r in con.execute("SELECT tag, region FROM watch WHERE COALESCE(region, '') != ''")}
 
     def ts(s):
         t = tcache.get(s)
@@ -100,7 +109,7 @@ def _load(con, now: float, as_of: bool = False):
         pk, pt = before(last_t, len(snaps) - 2)
         p2k, p2t = before(pt, pk - 1) if pk is not None else (None, None)
         rows.append({
-            "id": vid, "platform": platform or "tiktok", "region": region_of(srcs), "created_ts": db.iso_ts(created),
+            "id": vid, "platform": platform or "tiktok", "region": region_of(srcs, tag_region), "created_ts": db.iso_ts(created),
             "followers": followers, "niches": [n.strip() for n in (niches or "").split(",") if n.strip()],
             "last_t": last_t, "views": last[1], "likes": last[2], "comments": last[3], "shares": last[4],
             "saves": last[5], "snaps": len(snaps),

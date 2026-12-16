@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS runs (
 CREATE TABLE IF NOT EXISTS downloads (video_id TEXT PRIMARY KEY, path TEXT, size_bytes INTEGER, downloaded_at TEXT);
 -- new in MutilDownlader
 CREATE TABLE IF NOT EXISTS watch (
-    tag TEXT PRIMARY KEY, niche TEXT, source TEXT, enabled INTEGER NOT NULL DEFAULT 1, added_at TEXT);
+    tag TEXT PRIMARY KEY, niche TEXT, source TEXT, enabled INTEGER NOT NULL DEFAULT 1, added_at TEXT,
+    region TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS scores (
     id TEXT PRIMARY KEY, platform TEXT, score REAL, niche_score REAL, best_niche TEXT,
@@ -103,6 +104,8 @@ def connect() -> sqlite3.Connection:
         cols = {r[1] for r in con.execute("PRAGMA table_info(videos)")}
         if "platform" not in cols:
             con.execute("ALTER TABLE videos ADD COLUMN platform TEXT NOT NULL DEFAULT 'tiktok'")
+        if "region" not in {r[1] for r in con.execute("PRAGMA table_info(watch)")}:
+            con.execute("ALTER TABLE watch ADD COLUMN region TEXT DEFAULT ''")  # '' = home; 'US' = a US niche
         if "region" not in {r[1] for r in con.execute("PRAGMA table_info(scores)")}:
             con.execute("ALTER TABLE scores ADD COLUMN region TEXT DEFAULT ''")  # '' = home country
         con.commit()

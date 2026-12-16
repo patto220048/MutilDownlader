@@ -243,9 +243,15 @@ class Api:
                                                       int(s.get("viral_pages") or 3), label=label or None, mode=mode,
                                                       cookie=s.get("tiktok_cookie", "")))
 
-    def v_follow(self, niche: str, tags: list) -> dict:
+    def v_follow(self, niche: str, tags: list, region=None) -> dict:
         from viral import collect
-        return {"ok": True, "added": collect.follow(niche, list(tags or []))}
+        return {"ok": True, "added": collect.follow(niche, list(tags or []), region)}
+
+    def v_niche_region(self, niche: str, region: str = "") -> dict:
+        from viral import collect, scoring
+        n = collect.set_niche_region(niche, region)
+        scoring.refresh()  # its videos move to (or back from) that country's ranking now
+        return {"ok": True, "changed": n}
 
     def v_unfollow(self, niche: str) -> dict:
         from viral import collect

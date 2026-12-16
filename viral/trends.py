@@ -28,7 +28,7 @@ def _recent_items(kind: str, days: int, niche: str = "") -> list[tuple]:
         q = f"""SELECT v.music_id, COALESCE(v.music_title, '(không tên)'), s.id, s.created_ts, s.velocity, s.views,
                        s.score, a.handle
                 FROM scores s JOIN videos v ON v.id=s.id LEFT JOIN authors a ON a.id=v.author_id
-                WHERE s.platform='tiktok' AND v.music_id IS NOT NULL AND v.music_id != '' AND s.created_ts >= ? {nf}"""
+                WHERE s.platform='tiktok' AND COALESCE(s.region, '')='' AND v.music_id IS NOT NULL AND v.music_id != '' AND s.created_ts >= ? {nf}"""
         return [tuple(r) for r in con.execute(q, args)]
     q = f"""SELECT t.tag, '#' || t.tag, s.id, s.created_ts, s.velocity, s.views, s.score, a.handle
             FROM scores s JOIN video_tags t ON t.video_id=s.id JOIN videos v ON v.id=s.id
