@@ -103,6 +103,7 @@
 
     <div class="card vfilters">
       <label>Nền tảng<div class="seg" id="fPlat"><button data-v="tiktok" class="on">TikTok</button><button data-v="youtube">YouTube</button><button data-v="all">Tất cả</button></div></label>
+      <label id="fRegionL" hidden>Nước<select id="fRegion" class="input"></select></label>
       <label>Ngách<select id="fNiche" class="input"></select></label>
       <label>Thang điểm<div class="seg" id="fScale"><button data-v="0" class="on">Toàn bộ</button><button data-v="1">Theo ngách</button></div></label>
       <label>Đăng trong<select id="fDays" class="input">
@@ -241,6 +242,9 @@
         <label>Tìm theo từ khoá mỗi (giờ)<input class="input sm" type="number" min="1" max="48" name="yt_search_hours"></label>
       </div>
       <label>Từ khoá <small>(mỗi dòng: <code>từ khoá | ngách</code>)</small><textarea class="input" rows="5" name="yt_keywords"></textarea></label>
+      <label>Theo dõi thêm nước khác <small>(YouTube Shorts thịnh hành của nước đó, ~270 video/nước; mỗi nước ≈ 500 quota/ngày; tối đa 6 nước)</small></label>
+      <div class="rgchips" id="rgChips"></div><input type="hidden" name="viral_regions_extra">
+      <p class="muted" id="rgNote">TikTok luôn trả video theo địa chỉ IP của máy (đang là Việt Nam), nên phần “nước khác” chỉ áp dụng cho YouTube. Mỗi nước được chấm điểm riêng và không gửi cảnh báo Telegram.</p>
 
       <h3>Săn viral · Phân tích AI <small class="muted">(tuỳ chọn, tính phí theo lượt)</small></h3>
       <p class="muted">Nút “🤖 Phân tích AI” trong popup video gửi cho Claude khoảng 6 khung hình, phụ đề của video (nếu có) và số liệu — không gửi gì khác của máy. Lấy key ở <b>console.anthropic.com</b> → API Keys. Để trống thì app dùng biến môi trường <code>ANTHROPIC_API_KEY</code> hoặc đăng nhập <code>ant auth login</code> nếu có.</p>

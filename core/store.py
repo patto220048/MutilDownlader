@@ -53,6 +53,7 @@ DEFAULT_SETTINGS = {
     "viral_interval_min": 120,
     "viral_pages": 3,             # pages of ~20 videos per hashtag per pass
     "viral_region": "VN",
+    "viral_regions_extra": "",  # other countries for YouTube, "US,JP"
     "viral_trends": True,         # also snapshot sounds/hashtags worth watching (≈45 extra requests)
     # GĐ 7c — all off until a key/token is pasted
     "tg_token": "",

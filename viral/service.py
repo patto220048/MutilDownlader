@@ -37,6 +37,10 @@ def _where(f: dict, downloaded: set[str]) -> tuple[str, list]:
     if plat != "all":
         w.append("s.platform=?")
         a.append(plat)
+    region = f.get("region", "")
+    if region != "all" and not f.get("niche"):  # '' = home country (default); a chosen niche wins
+        w.append("COALESCE(s.region, '')=?")
+        a.append(region or "")
     if f.get("niche"):
         w.append("EXISTS (SELECT 1 FROM video_sources vs WHERE vs.video_id=s.id AND vs.niche=?)")
         a.append(f["niche"])
@@ -120,8 +124,11 @@ def overview() -> dict:
     watch = [dict(r) for r in con.execute("SELECT * FROM watch ORDER BY niche, tag")]
     last = con.execute("SELECT * FROM runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1").fetchone()
     counts = {r[0]: r[1] for r in con.execute("SELECT platform, count(*) FROM scores GROUP BY 1")}
+    regions = [r[0] for r in con.execute(
+        "SELECT region FROM scores WHERE COALESCE(region, '') != '' GROUP BY 1 ORDER BY count(*) DESC")]
     return {
         "niches": niches, "watch": watch, "last_run": dict(last) if last else None, "counts": counts,
+        "regions": regions,
         "videos": con.execute("SELECT count(*) FROM videos").fetchone()[0],
         "snapshots": con.execute("SELECT count(*) FROM snapshots").fetchone()[0],
     }

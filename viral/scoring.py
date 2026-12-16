@@ -47,6 +47,18 @@ def pct_rank(values: list) -> list:
     return out
 
 
+FOREIGN = "yt:trending:"
+
+
+def region_of(srcs: str | None) -> str:
+    """'' = the home country. A video only ever found in another country's YouTube chart
+    (source 'yt:trending:US') belongs to that country; seen at home too, it counts as home."""
+    parts = [p for p in (srcs or "").split(",") if p]
+    if parts and all(p.startswith(FOREIGN) for p in parts):
+        return sorted(parts)[0][len(FOREIGN):]
+    return ""
+
+
 def _load(con, now: float, as_of: bool = False):
     """Per video: last snapshot, prev (>= MIN_GAP before last), prev2 (>= MIN_GAP before prev).
     as_of=True uses only snapshots taken up to `now` (scoring the past, for the backtest)."""
@@ -60,7 +72,8 @@ def _load(con, now: float, as_of: bool = False):
             per[vid].append((at, v, l, c, s, sv))
     rows = []
     q = """SELECT v.id, v.platform, v.created_at, a.followers,
-                  (SELECT group_concat(DISTINCT s.niche) FROM video_sources s WHERE s.video_id=v.id) AS niches
+                  (SELECT group_concat(DISTINCT s.niche) FROM video_sources s WHERE s.video_id=v.id) AS niches,
+                  (SELECT group_concat(DISTINCT s.hashtag) FROM video_sources s WHERE s.video_id=v.id) AS srcs
            FROM videos v LEFT JOIN authors a ON a.id=v.author_id"""
     tcache: dict[str, float] = {}
 
@@ -70,7 +83,7 @@ def _load(con, now: float, as_of: bool = False):
             t = tcache[s] = db.iso_ts(s)
         return t
 
-    for vid, platform, created, followers, niches in con.execute(q):
+    for vid, platform, created, followers, niches, srcs in con.execute(q):
         snaps = per.get(vid)
         if not snaps:
             continue
@@ -87,7 +100,7 @@ def _load(con, now: float, as_of: bool = False):
         pk, pt = before(last_t, len(snaps) - 2)
         p2k, p2t = before(pt, pk - 1) if pk is not None else (None, None)
         rows.append({
-            "id": vid, "platform": platform or "tiktok", "created_ts": db.iso_ts(created),
+            "id": vid, "platform": platform or "tiktok", "region": region_of(srcs), "created_ts": db.iso_ts(created),
             "followers": followers, "niches": [n.strip() for n in (niches or "").split(",") if n.strip()],
             "last_t": last_t, "views": last[1], "likes": last[2], "comments": last[3], "shares": last[4],
             "saves": last[5], "snaps": len(snaps),
@@ -155,9 +168,9 @@ def compute(now: float | None = None, as_of: bool = False) -> list[dict]:
     rows = _load(con, now, as_of)
     for r in rows:
         _features(r, now)
-    by_platform: dict[str, list] = defaultdict(list)
-    for r in rows:
-        by_platform[r["platform"]].append(r)
+    by_platform: dict[tuple, list] = defaultdict(list)  # ranked per platform AND country: a US hit
+    for r in rows:                                       # must not push Vietnamese videos down
+        by_platform[(r["platform"], r["region"])].append(r)
     for group in by_platform.values():
         for r, s in zip(group, _combine(group)):
             r["score"] = s
@@ -194,10 +207,10 @@ def refresh(now: float | None = None) -> int:
     with con:
         con.execute("DELETE FROM scores")
         con.executemany(
-            "INSERT INTO scores VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO scores VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [(r["id"], r["platform"], r["score"], r["niche_score"], r["best_niche"], r["niche_rank"],
               r["niche_size"], r["velocity"], int(r["measured"]), r["engagement"], r["outlier"], r["accel"],
               r["trend"], r["momentum"], r["views"], r["likes"], r["comments"], r["shares"], r["saves"],
-              r["created_ts"], r["snaps"]) for r in rows])
+              r["created_ts"], r["snaps"], r["region"]) for r in rows])
     db.set_meta("scored_at", time.time())
     return len(rows)

@@ -668,3 +668,55 @@ def test_channel_digest_marks_beating_and_lagging(vdb, monkeypatch):
     assert "Kênh D" in text and "×4.0" in text and "Video nổ" in text
     assert text.index("Video chìm") > text.index("Đang kém")
     assert notify.send_channel_digests({"tg_token": "t", "tg_chat": "c"}, log=lambda *_: None) == 1 and len(sent) == 1
+
+
+def test_other_countries_ranked_apart_and_kept_out_of_home(vdb):
+    import time as _t
+    from viral import scoring, service, notify, youtube
+    con = vdb.connect()
+    now = _t.time()
+    for i in range(10):  # home Shorts: modest; US Shorts: huge
+        for vid, src, niche, mult in ((f"h{i}", "yt:trending", "YouTube thịnh hành", 1),
+                                      (f"u{i}", "yt:trending:US", youtube.region_niche("US"), 1000)):
+            con.execute("INSERT INTO videos(id, platform, created_at) VALUES(?,?,?)",
+                        (vid, "youtube", vdb.ts_iso(now - 10 * 3600)))
+            con.execute("INSERT INTO video_sources VALUES (?,?,?)", (vid, src, niche))
+            con.execute("INSERT INTO snapshots(video_id, captured_at, views) VALUES(?,?,?)",
+                        (vid, vdb.ts_iso(now - 3600), (i + 1) * 1000 * mult))
+    con.execute("INSERT INTO video_sources VALUES ('u9', 'yt:rubik', 'rubik')")  # also found at home -> home
+    con.commit()
+    scoring.refresh()
+    sc = {r["id"]: dict(r) for r in con.execute("SELECT id, score, region FROM scores")}
+    assert sc["u3"]["region"] == "US" and sc["h3"]["region"] == "" and sc["u9"]["region"] == ""
+    assert sc["h9"]["score"] > 80  # 2nd at home (after u9); ranked with the US giants it would be mid-table
+    f = {"platform": "youtube", "days": 0}
+    home = {r["id"] for r in service.list_videos(f, set())["rows"]}
+    assert "u3" not in home and "h3" in home and "u9" in home
+    assert {r["id"] for r in service.list_videos({**f, "region": "US"}, set())["rows"]} == {f"u{i}" for i in range(9)}
+    assert len(service.list_videos({**f, "region": "all"}, set())["rows"]) == 20
+    assert service.overview()["regions"] == ["US"]
+    assert not any(r["id"].startswith("u") and r["id"] != "u9" for r in notify._rows("1=1", (), "s.score DESC", 50))
+
+
+def test_extra_regions_setting_and_trending_per_country(vdb, monkeypatch):
+    from viral import youtube
+    assert youtube.extra_regions({"viral_region": "VN", "viral_regions_extra": "us, jp,VN,US,xx1"}) == ["US", "JP"]
+    assert youtube.extra_regions({"viral_region": "GB", "viral_regions_extra": ["GB", "KR"]}) == ["KR"]
+    calls = []
+
+    class Fake:
+        def __init__(self, key): pass
+        def most_popular(self, rg, cat=None):
+            calls.append((rg, cat))
+            if rg == "JP" and cat == "22":
+                raise youtube.YtError(404, "notFound", "no chart")
+            return []
+        def can_search(self): return False
+        def videos(self, ids): return []
+
+    monkeypatch.setattr(youtube, "YouTube", Fake)
+    monkeypatch.setattr(youtube, "_yt_state", lambda k, v=None: vdb.now_iso())  # no keyword search this pass
+    res = youtube.run({"yt_key": "k", "viral_region": "VN", "viral_regions_extra": "US,JP"}, log=lambda *_: None)
+    assert [c for c in calls if c[1] is None] == [("VN", None), ("US", None), ("JP", None)]
+    assert len(calls) == 3 * len(youtube.TREND_CATS)  # a missing category chart is skipped, not fatal
+    assert set(res["regions"]) == {"VN", "US", "JP"} and res["errors"] == 0

@@ -33,7 +33,7 @@ def _recent_items(kind: str, days: int, niche: str = "") -> list[tuple]:
     q = f"""SELECT t.tag, '#' || t.tag, s.id, s.created_ts, s.velocity, s.views, s.score, a.handle
             FROM scores s JOIN video_tags t ON t.video_id=s.id JOIN videos v ON v.id=s.id
             LEFT JOIN authors a ON a.id=v.author_id
-            WHERE s.created_ts >= ? AND length(t.tag) > 1 {nf}"""
+            WHERE s.created_ts >= ? AND length(t.tag) > 1 AND COALESCE(s.region, '')='' {nf}"""
     return [tuple(r) for r in con.execute(q, args) if r[0] not in GENERIC]
 
 

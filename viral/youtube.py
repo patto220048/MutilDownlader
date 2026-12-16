@@ -21,6 +21,34 @@ DAILY_LIMIT = 10_000
 SEARCH_RESERVE = 1_500
 MAX_SECONDS = 180
 TRENDING_NICHE = "YouTube thịnh hành"
+# The trending chart per category holds far more Shorts than the overall chart (~270 per country for
+# ~10 units, measured 2026-12-16): film, music, pets, sport, people, comedy, entertainment, howto, science.
+TREND_CATS = (None, "1", "10", "15", "17", "22", "23", "24", "26", "28")
+REGIONS = {"VN": ("Việt Nam", "🇻🇳", "vi"), "US": ("Mỹ", "🇺🇸", "en"), "GB": ("Anh", "🇬🇧", "en"),
+           "JP": ("Nhật", "🇯🇵", "ja"), "KR": ("Hàn", "🇰🇷", "ko"), "TH": ("Thái Lan", "🇹🇭", "th"),
+           "ID": ("Indonesia", "🇮🇩", "id"), "SG": ("Singapore", "🇸🇬", "en"), "PH": ("Philippines", "🇵🇭", "en"),
+           "IN": ("Ấn Độ", "🇮🇳", "hi"), "TW": ("Đài Loan", "🇹🇼", "zh-Hant"), "BR": ("Brazil", "🇧🇷", "pt"),
+           "MX": ("Mexico", "🇲🇽", "es"), "DE": ("Đức", "🇩🇪", "de"), "FR": ("Pháp", "🇫🇷", "fr")}
+MAX_EXTRA = 6
+REFRESH_LIMIT = 2000
+
+
+def region_niche(region: str) -> str:
+    name, flag, _ = REGIONS.get(region, (region, "", None))
+    return f"{flag} Thịnh hành {name}".strip()
+
+
+def extra_regions(s: dict) -> list[str]:
+    """The other countries to watch (setting viral_regions_extra, 'US,JP'), primary excluded."""
+    raw = s.get("viral_regions_extra") or ""
+    items = raw if isinstance(raw, list) else str(raw).replace(";", ",").split(",")
+    primary = (s.get("viral_region") or "VN").upper()
+    out = []
+    for r in items:
+        r = str(r).strip().upper()
+        if len(r) == 2 and r.isalpha() and r != primary and r not in out:
+            out.append(r)
+    return out[:MAX_EXTRA]
 
 
 class YtError(RuntimeError):
@@ -85,13 +113,13 @@ class YouTube:
 
     def search_shorts(self, query: str, region: str, after: str) -> list[str]:
         r = self._get("search", 100, part="id", q=query, type="video", videoDuration="short", regionCode=region,
-                      relevanceLanguage="vi" if region == "VN" else None, order="viewCount",
+                      relevanceLanguage=REGIONS.get(region, (0, 0, None))[2], order="viewCount",
                       publishedAfter=after, maxResults=50)
         return [it["id"]["videoId"] for it in r.get("items", []) if it.get("id", {}).get("videoId")]
 
-    def most_popular(self, region: str) -> list[dict]:
+    def most_popular(self, region: str, category: str | None = None) -> list[dict]:
         r = self._get("videos", 1, part="snippet,statistics,contentDetails", chart="mostPopular",
-                      regionCode=region, maxResults=50)
+                      regionCode=region, videoCategoryId=category, maxResults=50)
         return r.get("items", [])
 
     def videos(self, ids: list[str]) -> list[dict]:
@@ -218,19 +246,31 @@ def run(s: dict, log=print, force_search: bool = False, progress=None) -> dict:
     ts = db.now_iso()
     seen: set[str] = set()
     progress = progress or (lambda msg: None)
-    try:
-        progress("YouTube thịnh hành")
-        got = _store(yt, yt.most_popular(region), "yt:trending", TRENDING_NICHE, ts)
+    res["regions"] = {}
+    for rg in [region] + extra_regions(s):
+        primary = rg == region
+        niche, source = (TRENDING_NICHE, "yt:trending") if primary else (region_niche(rg), f"yt:trending:{rg}")
+        progress(f"YouTube thịnh hành {rg}")
+        got: set[str] = set()
+        for cat in TREND_CATS:
+            try:
+                got |= _store(yt, yt.most_popular(rg, cat), source, niche, ts)
+            except YtError as e:
+                if cat is None:  # the overall chart failing means the key or the country is wrong
+                    res["errors"] += 1
+                    log(f"YouTube thịnh hành {rg} LỖI {e}")
+                    if primary and (e.reason in {"keyInvalid", "API_KEY_INVALID", "badRequest", "forbidden",
+                                                 "accessNotConfigured"} or e.status in (400, 403)):
+                        res["fatal"] = str(e)
+                        return res
+                    break
+                if e.reason == "quotaExceeded":
+                    break
+                # some categories have no chart in some countries (404 / 400): skip quietly
         seen |= got
-        res["trending"] = len(got)
-        log(f"YouTube thịnh hành: {len(got)} Shorts")
-    except YtError as e:
-        res["errors"] += 1
-        log(f"YouTube thịnh hành LỖI {e}")
-        if e.reason in {"keyInvalid", "API_KEY_INVALID", "badRequest", "forbidden", "accessNotConfigured"} \
-                or e.status in (400, 403):
-            res["fatal"] = str(e)
-            return res
+        res["regions"][rg] = len(got)
+        res["trending"] += len(got)
+        log(f"YouTube thịnh hành {rg}: {len(got)} Shorts")
     last = db.iso_ts(_yt_state("last_search"))
     if force_search or not last or time.time() - last >= float(s.get("yt_search_hours") or 6) * 3600:
         for k in keywords(s):
@@ -251,8 +291,8 @@ def run(s: dict, log=print, force_search: bool = False, progress=None) -> dict:
         _yt_state("last_search", ts)
     cutoff = db.ts_iso(time.time() - 7 * 86400)
     ids = [r["id"] for r in db.connect().execute(
-        "SELECT id FROM videos WHERE platform='youtube' AND created_at >= ? ORDER BY last_seen DESC LIMIT 500",
-        (cutoff,)) if r["id"] not in seen]
+        "SELECT id FROM videos WHERE platform='youtube' AND created_at >= ? ORDER BY last_seen DESC LIMIT ?",
+        (cutoff, REFRESH_LIMIT)) if r["id"] not in seen]
     if ids:
         progress("YouTube làm mới số liệu")
         try:

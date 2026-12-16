@@ -267,7 +267,23 @@ function fillSettings(s) {
     if ((el.placeholder || "").startsWith("✓ đang lấy")) el.placeholder = "";
     if (el.type === "checkbox") el.checked = !!s[el.name]; else el.value = s[el.name];
   }
+  renderRegionChips();
 }
+function renderRegionChips() {
+  const home = form.viral_region.value || "VN", on = new Set(form.viral_regions_extra.value.split(",").filter(Boolean));
+  $("#rgChips").innerHTML = Object.keys(RG).filter(c => c !== home).map(c =>
+    `<label class="chip ${on.has(c) ? "on" : ""}"><input type="checkbox" value="${c}" ${on.has(c) ? "checked" : ""}> ${esc(rgName(c))}</label>`).join("");
+  $$("#rgChips input").forEach(x => x.onchange = () => {
+    const sel = $$("#rgChips input:checked").map(i => i.value);
+    if (sel.length > 6) { x.checked = false; return toast("Tối đa 6 nước."); }
+    form.viral_regions_extra.value = sel.join(",");
+    x.parentElement.classList.toggle("on", x.checked);
+  });
+}
+form.viral_region.addEventListener("change", () => {
+  form.viral_regions_extra.value = form.viral_regions_extra.value.split(",").filter(c => c && c !== form.viral_region.value).join(",");
+  renderRegionChips();
+});
 function readSettings() {
   const v = {};
   for (const el of form.elements) {
@@ -363,9 +379,12 @@ const hm = ts => new Date(ts * 1000).toLocaleString("vi-VN", { hour: "2-digit", 
 const scoreCls = x => x >= 95 ? "s85" : x >= 85 ? "s70" : "";
 const TREND = { up: "🚀", down: "📉", flat: "", "": "" };
 
+const RG = { VN: "🇻🇳 Việt Nam", US: "🇺🇸 Mỹ", GB: "🇬🇧 Anh", JP: "🇯🇵 Nhật", KR: "🇰🇷 Hàn", TH: "🇹🇭 Thái Lan", ID: "🇮🇩 Indonesia",
+  SG: "🇸🇬 Singapore", PH: "🇵🇭 Philippines", IN: "🇮🇳 Ấn Độ", TW: "🇹🇼 Đài Loan", BR: "🇧🇷 Brazil", MX: "🇲🇽 Mexico", DE: "🇩🇪 Đức", FR: "🇫🇷 Pháp" };
+const rgName = c => RG[c] || c;
 function filters() {
   return {
-    platform: $("#fPlat .on").dataset.v, niche: $("#fNiche").value, by_niche: $("#fScale .on").dataset.v === "1", days: +$("#fDays").value,
+    region: $("#fRegion").value, platform: $("#fPlat .on").dataset.v, niche: $("#fNiche").value, by_niche: $("#fScale .on").dataset.v === "1", days: +$("#fDays").value,
     trend: $("#fTrend").value, min_score: +$("#fScore").value || 0, min_views: +$("#fViews").value || 0,
     sort: $("#fSort").value, q: $("#fQ").value.trim(), not_downloaded: $("#fNotDl").checked,
   };
@@ -386,6 +405,11 @@ async function loadOverview() {
   $("#fNiche").innerHTML = `<option value="">Tất cả ngách</option>` + o.niches.map(n =>
     `<option value="${esc(n.niche)}">${n.watched ? "★ " : ""}${esc(n.niche)} (${num(n.videos)})</option>`).join("");
   $("#fNiche").value = cur;
+  const rcur = $("#fRegion").value, home = rgName((S.settings || {}).viral_region || "VN");
+  $("#fRegionL").hidden = !(o.regions || []).length;
+  $("#fRegion").innerHTML = `<option value="">${esc(home)} (trong nước)</option>` +
+    (o.regions || []).map(c => `<option value="${esc(c)}">${esc(rgName(c))}</option>`).join("") + `<option value="all">Tất cả nước</option>`;
+  $("#fRegion").value = [...$("#fRegion").options].some(x => x.value === rcur) ? rcur : "";
   const st = o.state || {}, lr = o.last_run;
   let t = `${num(o.videos)} video · ${num(o.snapshots)} lần chụp số liệu`;
   if (st.running) t += ` · ⏳ đang thu thập ${st.phase === "refresh" ? "(chụp lại)" : ""} ${st.msg || ""} ${st.done + 1}/${st.total}`;
@@ -418,7 +442,7 @@ function cardHtml(v) {
     <div class="vcover" data-a="detail">${v.cover_url ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}
       <input type="checkbox" class="pick" data-a="pick" ${V.sel.has(v.id) ? "checked" : ""}>
       <button class="star ${v.saved ? "on" : ""}" data-a="star" title="Lưu vào sổ ý tưởng">${v.saved ? "★" : "☆"}</button>
-      ${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}${v.platform === "youtube" ? `<span class="ytb">▶ YouTube</span>` : ""}
+      ${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}${v.platform === "youtube" ? `<span class="ytb">▶ YouTube${v.region ? " · " + esc(rgName(v.region)) : ""}</span>` : ""}
       <span class="score ${scoreCls(sc)}">${Math.round(sc)}</span><span class="trend">${TREND[v.trend] || ""}</span>
       <span class="views">▶ ${num(v.views)}</span><span class="vph">${num(v.velocity)}/giờ</span></div>
     <div class="vbody">
@@ -468,7 +492,7 @@ $("#vGrid").addEventListener("click", e => {
 
 let fTimer;
 const reload = () => { clearTimeout(fTimer); fTimer = setTimeout(() => loadList(), 200); };
-["#fNiche", "#fDays", "#fTrend", "#fSort", "#fNotDl"].forEach(id => $(id).addEventListener("change", reload));
+["#fRegion", "#fNiche", "#fDays", "#fTrend", "#fSort", "#fNotDl"].forEach(id => $(id).addEventListener("change", reload));
 ["#fScore", "#fViews", "#fQ"].forEach(id => $(id).addEventListener("input", reload));
 $$("#fScale button").forEach(b => b.onclick = () => { $$("#fScale button").forEach(x => x.classList.toggle("on", x === b)); reload(); });
 const setPlat = v => $$("#fPlat button").forEach(x => x.classList.toggle("on", x.dataset.v === v));

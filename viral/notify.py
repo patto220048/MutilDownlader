@@ -89,7 +89,7 @@ def _rows(where: str, args: tuple, order: str, limit: int) -> list[dict]:
     q = f"""SELECT s.*, v.url, v.description, v.cover_url, au.handle, au.followers,
                    (SELECT group_concat(DISTINCT niche) FROM video_sources vs WHERE vs.video_id=s.id) AS niches
             FROM scores s JOIN videos v ON v.id=s.id LEFT JOIN authors au ON au.id=v.author_id
-            WHERE {where} ORDER BY {order} LIMIT ?"""
+            WHERE ({where}) AND COALESCE(s.region, '')='' ORDER BY {order} LIMIT ?"""  # home country only
     return [dict(r) for r in db.connect().execute(q, (*args, limit))]
 
 
@@ -214,7 +214,7 @@ def build_digest() -> str:
                    else f"https://www.tiktok.com/tag/{urllib.parse.quote(t['key'])}")
             lines.append(f'• {icons[t["status"]]} <a href="{url}">{_short(t["label"], 40)}</a> · {speed}')
     hot = con.execute("""SELECT vs.niche, count(DISTINCT s.id) n FROM scores s JOIN video_sources vs ON vs.video_id=s.id
-                         WHERE s.created_ts >= ? AND s.score >= 85 AND vs.niche IS NOT NULL AND vs.niche != ''
+                         WHERE s.created_ts >= ? AND s.score >= 85 AND COALESCE(s.region, '')='' AND vs.niche IS NOT NULL AND vs.niche != ''
                          GROUP BY vs.niche ORDER BY n DESC LIMIT 1""", (time.time() - 86400,)).fetchone()
     if hot:
         lines.append(f"\n🗂 Ngách nóng nhất: <b>{html.escape(hot['niche'])}</b> ({hot['n']} video ≥70 điểm trong 24h)")

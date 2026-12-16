@@ -253,3 +253,4 @@ textarea.input { min-height: 90px; resize: vertical; font-family: inherit; }
 .chip.kwc { cursor: pointer; }
 .chip.kwc.on { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .btwarn{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35)}
+.rgchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.rgchips .chip{cursor:pointer;user-select:none}.rgchips .chip input{display:none}.rgchips .chip.on{background:var(--accent,#7c5cff);color:#fff}

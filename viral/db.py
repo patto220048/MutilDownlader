@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS scores (
     id TEXT PRIMARY KEY, platform TEXT, score REAL, niche_score REAL, best_niche TEXT,
     niche_rank INTEGER, niche_size INTEGER, velocity REAL, measured INTEGER, engagement REAL,
     outlier REAL, accel REAL, trend TEXT, momentum REAL, views INTEGER, likes INTEGER,
-    comments INTEGER, shares INTEGER, saves INTEGER, created_ts REAL, snaps INTEGER);
+    comments INTEGER, shares INTEGER, saves INTEGER, created_ts REAL, snaps INTEGER, region TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS item_snapshots (
     kind TEXT, key TEXT, captured_at TEXT, content_count INTEGER, view_count INTEGER, label TEXT,
     PRIMARY KEY (kind, key, captured_at));
@@ -103,6 +103,8 @@ def connect() -> sqlite3.Connection:
         cols = {r[1] for r in con.execute("PRAGMA table_info(videos)")}
         if "platform" not in cols:
             con.execute("ALTER TABLE videos ADD COLUMN platform TEXT NOT NULL DEFAULT 'tiktok'")
+        if "region" not in {r[1] for r in con.execute("PRAGMA table_info(scores)")}:
+            con.execute("ALTER TABLE scores ADD COLUMN region TEXT DEFAULT ''")  # '' = home country
         con.commit()
         _local.con = con
     return con
