@@ -136,6 +136,18 @@ def create(mgr, name: str) -> dict:
     return {"name": name, "path": str(p), "new": new}
 
 
+def would_move(mgr, items: list[dict], project: str) -> list[str]:
+    """Files that assign() would take to another folder."""
+    project, out = clean_name(project, names(mgr)), []
+    for t in _targets(mgr, items):
+        base = folder(mgr.settings, t["platform"], project)
+        for f in t["files"]:
+            p = Path(f)
+            if (p.parent.parent if _is_album(t["files"]) else p.parent) != base and p.is_file():
+                out.append(f)
+    return out
+
+
 def assign(mgr, items: list[dict], project: str) -> dict:
     """Put videos in a project ('' = back to the platform folder), moving their files."""
     r = {"moved": 0, "missing": 0, "busy": 0, "locked": 0}

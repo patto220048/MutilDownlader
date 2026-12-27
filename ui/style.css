@@ -116,6 +116,7 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .jl[data-view=compact] .job:hover .pick, .jl[data-view=compact] .job.sel .pick { opacity: 1; }
 .st.lost { color: var(--warn); }
 .ptag { max-width: 160px; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.ctag { background: #7c5cff33; white-space: nowrap; }
 .jl[data-view=grid] .ptag { max-width: 100%; flex: 0 1 auto; }
 .proj { flex: 1 1 90px; min-width: 0; max-width: 260px; }
 .input-card #btnPaste { margin-left: auto; }

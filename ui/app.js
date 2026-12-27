@@ -209,7 +209,7 @@ function jobHtml(j) {
 const jobEls = new Map();
 /** Draws one job; returns true when the list has to be laid out again. */
 function renderJob(j) {
-  const sig = JSON.stringify([j.status, j.title, j.thumb, j.files, j.error, j.hint, j.project, isGone(j)]);
+  const sig = JSON.stringify([j.status, j.title, j.thumb, j.files, j.error, j.hint, j.project, isGone(j), capIn(j)]);
   let el = jobEls.get(j.id);
   if (el && el._sig === sig) {  // only the progress moved: keep the picture and the buttons in place
     if (!isGone(j) || GROUP[j.status] !== "done") $(".st", el).textContent = jobState(j);
@@ -321,7 +321,10 @@ const Sel = { dl: new Set(), hist: new Set(), last: null };
 const curTab = () => ($("#tab-hist").classList.contains("active") ? "hist" : $("#tab-dl").classList.contains("active") ? "dl" : "");
 const isGone = x => { const f = (x.files || [])[0]; return !!f && S.gone.has(f); };
 const inProject = (k, x) => PF[k] === "*" || (x.project || "") === PF[k];
-const projTag = x => (x.project ? `<span class="tag ptag" title="Dự án: ${esc(x.project)}">🗂 ${esc(x.project)}</span>` : "");
+S.cap = {};  // file -> CapCut projects that use it
+const capIn = x => [...new Set((x.files || []).flatMap(f => S.cap[f] || []))];
+const capTag = x => { const n = capIn(x); return n.length ? `<span class="tag ctag" title="Đang dùng trong dự án CapCut: ${esc(n.join(", "))}. Chuyển hoặc xoá file sẽ làm CapCut mất media.">🎬 CapCut</span>` : ""; };
+const projTag = x => (x.project ? `<span class="tag ptag" title="Dự án: ${esc(x.project)}">🗂 ${esc(x.project)}</span>` : "") + capTag(x);
 const pick = k => `<label class="pick" title="Chọn (giữ Shift để chọn cả đoạn)"><input type="checkbox"${Sel[k[0]].has(k[1]) ? " checked" : ""}></label>`;
 
 async function loadProjects() {
@@ -341,12 +344,20 @@ $("#dlProject").addEventListener("change", e => call("save_settings", { dl_proje
 
 /** Look again which files are gone; redraws only when that changed. */
 async function checkGone() {
+  checkCap();
   const paths = new Set();
   for (const x of [...S.jobs.values(), ...H.rows]) if ((x.files || [])[0]) paths.add(x.files[0]);
   const gone = paths.size ? await call("missing", [...paths]) : [];
   if (!Array.isArray(gone) || (gone.length === S.gone.size && gone.every(p => S.gone.has(p)))) return;
   S.gone = new Set(gone);
   S.jobs.forEach(renderJob); layoutJobs(); if (curTab() === "hist") renderHistory();
+}
+/** Look again which videos CapCut projects use; redraws only when that changed. */
+async function checkCap() {
+  const paths = new Set([...S.jobs.values(), ...H.rows].flatMap(x => x.files || []));
+  const used = paths.size ? await call("capcut_used", [...paths]) : {};
+  if (!used || used.error || JSON.stringify(used) === JSON.stringify(S.cap)) return;
+  S.cap = used; S.jobs.forEach(renderJob); layoutJobs(); if (curTab() === "hist") renderHistory();
 }
 window.addEventListener("focus", checkGone);
 async function openFile(path) {
@@ -394,6 +405,19 @@ async function bulk(btn, label, work) {
   await poll(); await loadProjects(); if (curTab() === "hist") await loadHistory();
   drawSel(); checkGone();
 }
+/** Moving files that CapCut uses needs a second press on the same button, for the same videos and name. */
+let sureFor = "";
+for (const b of [$("#selMove"), $("#selCap")]) b.dataset.text = b.textContent;
+const sureKey = (what, items, name) => JSON.stringify([what, items, name]);
+function askLinked(btn, r, key) {
+  sureFor = key; const text = btn.dataset.text;
+  const some = r.in.slice(0, 3).join("”, “") + (r.in.length > 3 ? `” và ${r.in.length - 3} dự án khác` : "”");
+  toast(`${r.linked} file đang dùng trong dự án CapCut “${some}. Chuyển thư mục thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn chuyển.`, 9000);
+  setTimeout(() => { btn.textContent = "Vẫn chuyển?"; });
+  clearTimeout(askLinked._t);
+  askLinked._t = setTimeout(() => { sureFor = ""; btn.textContent = text; }, 9000);
+}
+function unask(btn) { clearTimeout(askLinked._t); sureFor = ""; if (btn.dataset.text) btn.textContent = btn.dataset.text; }
 $("#selMove").onclick = e => {
   const name = $("#selProj").value.trim();
   if (!name && $("#selMove").dataset.none !== "1") {
@@ -402,8 +426,10 @@ $("#selMove").onclick = e => {
     return toast("Nhập tên dự án. Để trống và bấm lần nữa: bỏ khỏi dự án.", 5000);
   }
   delete $("#selMove").dataset.none;
+  const key = sureKey("move", selItems(curTab()), name), sure = sureFor === key; unask($("#selCap")); unask(e.target);
   bulk(e.target, "Đang chuyển…", async items => {
-    const r = await call("assign_project", items, name); if (r.error) throw r.error;
+    const r = await call("assign_project", items, name, sure); if (r.error) throw r.error;
+    if (r.linked) return askLinked(e.target, r, key);
     const bits = r.moved ? [`Đã chuyển ${r.moved} video ${r.project ? `vào “${r.project}”` : "ra khỏi dự án"}`] : [];
     if (r.missing) bits.push(`${r.missing} video mất file, chỉ ghi tên dự án`);
     if (r.busy) bits.push(`${r.busy} video đang tải, chưa chuyển`);
@@ -419,14 +445,19 @@ $("#btnMkProj").onclick = async () => {
   $("#dlProject").value = r.name; S.settings = (await call("save_settings", { dl_project: r.name })).settings;
   await loadProjects(); toast(r.new ? `Đã tạo thư mục “${r.name}”. Video tải tiếp theo sẽ vào đây.` : `Thư mục “${r.name}” đã có sẵn. Video tải tiếp theo sẽ vào đây.`, 4000);
 };
-$("#selCap").onclick = e => bulk(e.target, "Đang tạo…", async items => {
-  const r = await call("to_capcut", items, $("#selProj").value.trim()); if (r.error) throw r.error;
+$("#selCap").onclick = e => {
+ const name = $("#selProj").value.trim(), key = sureKey("cap", selItems(curTab()), name), sure = sureFor === key;
+ unask($("#selMove")); unask(e.target);
+ bulk(e.target, "Đang tạo…", async items => {
+  const r = await call("to_capcut", items, name, sure); if (r.error) throw r.error;
+  if (r.linked) return askLinked(e.target, r, key);
   const bits = [`Đã tạo dự án CapCut “${r.name}” với ${r.clips} clip`];
   if (r.skipped) bits.push(`bỏ qua ${r.skipped} file bị mất hoặc không đọc được`);
   if (r.not_moved) bits.push(`${r.not_moved} video chưa chuyển được thư mục`);
   bits.push(r.running ? "về màn hình chính của CapCut để thấy dự án" : r.opened ? "đang mở CapCut" : "mở CapCut để thấy dự án");
   toast(bits.join(" · "), 8000); clearSel();
-});
+ });
+};
 $("#selCopy").onclick = async e => {
   const btn = e.target;
   const dest = S.native ? await call("pick_folder", S.settings.out_dir) : prompt("Chép vào thư mục nào? Nhập đường dẫn đầy đủ:", S.settings.out_dir);

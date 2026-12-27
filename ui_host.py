@@ -130,19 +130,35 @@ class Api:
         from core import projects
         return projects.names(self._mgr)
 
-    def assign_project(self, items: list, project: str) -> dict:
+    def capcut_used(self, paths: list) -> dict:
+        from core import capcut
+        return capcut.used_in(paths)
+
+    def _breaks_capcut(self, items: list, project: str) -> dict | None:
+        """CapCut finds its media by path: moving a file it uses must be confirmed."""
+        from core import capcut, projects
+        used = capcut.used_in(projects.would_move(self._mgr, items, project))
+        return {"linked": len(used), "in": sorted({n for v in used.values() for n in v})} if used else None
+
+    def assign_project(self, items: list, project: str, sure: bool = False) -> dict:
         from core import projects
+        ask = None if sure else self._breaks_capcut(items, project)
+        if ask:
+            return ask
         return projects.assign(self._mgr, items, project)
 
     def create_project(self, name: str) -> dict:
         from core import projects
         return projects.create(self._mgr, name)
 
-    def to_capcut(self, items: list, project: str = "") -> dict:
+    def to_capcut(self, items: list, project: str = "", sure: bool = False) -> dict:
         """New CapCut project with these videos, in the order given. project: move them there first."""
         from core import capcut, projects
         if not capcut.drafts_dir():
             return capcut.create([], "", "")
+        ask = self._breaks_capcut(items, project) if project.strip() and not sure else None
+        if ask:
+            return ask
         moved = projects.assign(self._mgr, items, project) if project.strip() else {}
         ts = projects._targets(self._mgr, items)  # after the move: CapCut links to where the files are now
         name = moved.get("project") or next((t["project"] for t in ts if t["project"]), "")

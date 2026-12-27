@@ -44,6 +44,49 @@ def drafts_dir() -> Path | None:
     return p if p.is_dir() else None
 
 
+_PATH = re.compile(r'"(?:path|file_Path|media_path)"\s*:\s*("(?:[^"\\]|\\.)+")')
+_read: dict[Path, tuple] = {}  # project file -> (modified, size), media it uses
+
+
+def _norm(path: str) -> str:
+    p = path.replace("\\", "/")
+    return (p[4:] if p.startswith("//?/") else p).casefold()
+
+
+def _media(f: Path) -> set[str]:
+    try:
+        st = f.stat()
+    except OSError:
+        _read.pop(f, None)
+        return set()
+    stamp = (st.st_mtime_ns, st.st_size)
+    old = _read.get(f)
+    if not old or old[0] != stamp:
+        try:
+            text = f.read_text(encoding="utf-8-sig", errors="replace")
+            _read[f] = old = (stamp, {_norm(json.loads(m)) for m in _PATH.findall(text)})
+        except (OSError, ValueError):  # being saved right now: what was known before still holds
+            return old[1] if old else set()
+    return old[1]
+
+
+def used_in(paths: list[str], root: Path | None = None) -> dict[str, list[str]]:
+    """{file: names of the CapCut projects that use it}, read from CapCut's projects (nothing is written there)."""
+    root = root or drafts_dir()
+    want = {_norm(p): p for p in paths or [] if p}
+    out: dict[str, list[str]] = {}
+    if not root or not want:
+        return out
+    try:
+        dirs = sorted(d for d in root.iterdir() if not d.name.startswith(".") and d.is_dir())
+    except OSError:
+        return out
+    for d in dirs:
+        for p in (_media(d / "draft_content.json") | _media(d / "draft_meta_info.json")) & want.keys():
+            out.setdefault(want[p], []).append(d.name)
+    return out
+
+
 def is_running() -> bool:
     try:
         r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq CapCut.exe", "/FO", "CSV", "/NH"], capture_output=True,

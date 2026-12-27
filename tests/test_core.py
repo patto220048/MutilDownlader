@@ -1124,3 +1124,39 @@ def test_to_capcut_moves_first_then_links(pmgr, monkeypatch):
     assert not projects.create(pmgr, "trống")["new"] and "error" in projects.create(pmgr, " ")
     Path(r["path"]).rmdir()
     assert projects.names(pmgr) == ["Tập 1"]
+
+
+def test_capcut_used_in_follows_the_projects(tmp_path):
+    import shutil
+    from core import capcut
+    root = tmp_path / "drafts"
+    a, b = str(tmp_path / "Tên có dấu.mp4"), str(tmp_path / "b.mp4")
+    for n, files in (("P1", [a]), ("P2", [a, b]), (".recycle_bin", [b])):
+        (root / n).mkdir(parents=True)
+        (root / n / "draft_content.json").write_text(json.dumps({"materials": {"videos": [{"path": Path(f).as_posix().upper()} for f in files]}}))
+    before = sorted((str(p), p.stat().st_mtime_ns) for p in root.rglob("*"))
+    assert capcut.used_in([a, b, "c.mp4"], root) == {a: ["P1", "P2"], b: ["P2"]}
+    assert sorted((str(p), p.stat().st_mtime_ns) for p in root.rglob("*")) == before
+    (root / "P1" / "draft_meta_info.json").write_text(json.dumps({"draft_materials": [{"value": [{"file_Path": "//?/" + Path(b).as_posix()}]}]}))
+    shutil.rmtree(root / "P2")
+    assert capcut.used_in([a, b], root) == {a: ["P1"], b: ["P1"]}
+    assert capcut.used_in([a], tmp_path / "none") == {}
+
+
+def test_moving_a_video_capcut_uses_is_asked_first(pmgr, monkeypatch, tmp_path):
+    import ui_host
+    from core import capcut
+    api = ui_host.Api.__new__(ui_host.Api)
+    api._mgr = pmgr
+    root = tmp_path / "drafts"
+    monkeypatch.setattr(capcut, "drafts_dir", lambda: root)
+    (root / "Dựng").mkdir(parents=True)
+    (f,) = _files(pmgr, "1")
+    (root / "Dựng" / "draft_content.json").write_text(json.dumps({"path": Path(f).as_posix()}))
+    one, two = {"p": "tiktok", "m": "1"}, {"p": "tiktok", "m": "2"}
+    for r in (api.assign_project([one, two], "Tập 1"), api.to_capcut([one, two], "Tập 1")):
+        assert r == {"linked": 1, "in": ["Dựng"]}
+    assert Path(f).is_file() and [d.name for d in root.iterdir()] == ["Dựng"]  # nothing happened yet
+    assert api.assign_project([two], "Tập 1")["moved"] == 1                     # not used: no question
+    assert api.assign_project([one], "")["moved"] == 1                          # stays in its folder: no question
+    assert api.assign_project([one], "Tập 1", True)["moved"] == 1 and not Path(f).exists()
