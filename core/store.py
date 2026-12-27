@@ -50,6 +50,8 @@ DEFAULT_SETTINGS = {
     "watch_clipboard": True,
     "dl_view": "grid",  # download list: grid | list | compact
     "dl_size": "m",  # s | m | l
+    "hist_view": "grid",  # history page, same choices
+    "hist_size": "m",
     # viral hunting (GĐ 7)
     "viral_auto": False,          # collect every viral_interval_min while the app is open
     "viral_interval_min": 120,

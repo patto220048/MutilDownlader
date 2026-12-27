@@ -166,7 +166,7 @@ class Api:
 
     # ---- history
     def history(self, query: str = "") -> list:
-        rows = self._mgr.store.history(query or "")
+        rows = self._mgr.store.history(query or "", limit=2000)
         for r in rows:
             r["files"] = json.loads(r["files"] or "[]")
         return rows

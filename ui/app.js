@@ -165,11 +165,15 @@ function jobNote(j) {
   if (j.total) return `${fmtBytes(j.done)} / ${fmtBytes(j.total)}${j.speed ? " · " + fmtBytes(j.speed) + "/s" : ""}`;
   return j.done ? fmtBytes(j.done) : "";
 }
+/** Card picture: the platform's first letter stays behind it in case the picture has expired. */
+function thumbHtml(thumb, label, file) {
+  const img = thumb ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(thumb)}" onload="this.classList.toggle('wide',this.naturalWidth>this.naturalHeight)" onerror="this.remove()">` : "";
+  return `<div class="thumb"${file ? ` data-a="open" title="Bấm để mở video"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">▶</i>` : ""}</div>`;
+}
 const jobState = j => (STATUS[j.status] || j.status) + (j.status === "running" && j.total ? ` ${Math.round(j.pct)}%` : "");
 
 function jobHtml(j) {
   const label = S.labels[j.platform] || j.platform;
-  const img = j.thumb ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(j.thumb)}" onload="this.classList.toggle('wide',this.naturalWidth>this.naturalHeight)" onerror="this.remove()">` : "";
   const file = (j.files || [])[0];
   const finished = GROUP[j.status] === "done";
   const acts = [];
@@ -177,7 +181,7 @@ function jobHtml(j) {
   if (["paused", "failed", "cancelled"].includes(j.status)) acts.push(`<button class="ic" data-a="resume" title="${j.status === "paused" ? "Tiếp tục" : "Thử lại"}">↻</button>`);
   if (file) acts.push(`<button class="ic" data-a="open" title="Mở file">▶</button>`, `<button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>`);
   if (!ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="remove" title="Xoá khỏi danh sách (không xoá file)">🗑</button>`);
-  return `<div class="thumb"${file ? ` data-a="open" title="Bấm để mở video"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">▶</i>` : ""}</div>
+  return `${thumbHtml(j.thumb, label, file)}
   <div class="meta">
     <div class="title" title="${esc(j.title || j.url)}">${esc(cleanTitle(j.title) || j.url)}</div>
     <div class="sub"><span class="tag ${esc(j.platform)}">${esc(label)}</span><span class="st ${j.status}">${jobState(j)}</span><span class="note">${esc(jobNote(j))}</span></div>
@@ -208,6 +212,21 @@ function dayName(ts) {
   return n <= 0 ? "Hôm nay" : n === 1 ? "Hôm qua" : d.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+/** One heading per day in front of that day's cards. */
+function byDay(items, time, node) {
+  const nodes = []; let day = null, head = null, count = 0;
+  for (const x of items) {
+    const d = dayName(time(x));
+    if (d !== day) {
+      day = d; count = 0; head = document.createElement("div"); head.className = "dayh";
+      head.innerHTML = `<b></b><span></span>`; head.firstChild.textContent = d; nodes.push(head);
+    }
+    head.lastChild.textContent = `${++count} video`;
+    nodes.push(node(x));
+  }
+  return nodes;
+}
+
 /** Filter, newest first, one heading per day. */
 function layoutJobs() {
   const all = [...S.jobs.values()], q = D.q.trim().toLowerCase();
@@ -216,17 +235,7 @@ function layoutJobs() {
   $$("#dlFilter button").forEach(b => { b.classList.toggle("on", b.dataset.v === D.filter); $("em", b).textContent = n[b.dataset.v]; });
   const show = all.filter(j => (D.filter === "all" || (GROUP[j.status] || "active") === D.filter)
     && (!q || `${j.title} ${j.url} ${S.labels[j.platform] || j.platform}`.toLowerCase().includes(q))).sort((x, y) => y.id - x.id);
-  const nodes = []; let day = null, head = null, count = 0;
-  for (const j of show) {
-    const d = dayName(j.created);
-    if (d !== day) {
-      day = d; count = 0; head = document.createElement("div"); head.className = "dayh";
-      head.innerHTML = `<b></b><span></span>`; head.firstChild.textContent = d; nodes.push(head);
-    }
-    head.lastChild.textContent = `${++count} video`;
-    nodes.push(jobEls.get(j.id));
-  }
-  $("#jobs").replaceChildren(...nodes);
+  $("#jobs").replaceChildren(...byDay(show, j => j.created, j => jobEls.get(j.id)));
   const busy = all.filter(j => ACTIVE.has(j.status)).length;
   $("#badge").hidden = !busy; $("#badge").textContent = busy;
   $("#btnPauseAll").hidden = !busy;
@@ -236,15 +245,19 @@ function layoutJobs() {
   $("#empty").textContent = all.length ? "Không có video nào khớp bộ lọc." : "Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.";
 }
 
-function setDlLook(view, size, save) {
+// how a list looks (kind + size), remembered separately for the download list and the history
+const LOOK = { dl: "#jobs", hist: "#hist" };
+function setLook(k, view, size, save) {
   view = ["grid", "list", "compact"].includes(view) ? view : "grid"; size = ["s", "m", "l"].includes(size) ? size : "m";
-  const box = $("#jobs"); box.dataset.view = view; box.dataset.size = size;
-  $$("#dlView button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
-  $$("#dlSize button").forEach(b => b.classList.toggle("on", b.dataset.v === size));
-  if (save) call("save_settings", { dl_view: view, dl_size: size }).then(r => (S.settings = r.settings));
+  const box = $(LOOK[k]); box.dataset.view = view; box.dataset.size = size;
+  $$(`#${k}View button`).forEach(b => b.classList.toggle("on", b.dataset.v === view));
+  $$(`#${k}Size button`).forEach(b => b.classList.toggle("on", b.dataset.v === size));
+  if (save) call("save_settings", { [k + "_view"]: view, [k + "_size"]: size }).then(r => (S.settings = r.settings));
 }
-$$("#dlView button").forEach(b => b.onclick = () => setDlLook(b.dataset.v, $("#jobs").dataset.size, true));
-$$("#dlSize button").forEach(b => b.onclick = () => setDlLook($("#jobs").dataset.view, b.dataset.v, true));
+for (const k in LOOK) {
+  $$(`#${k}View button`).forEach(b => b.onclick = () => setLook(k, b.dataset.v, $(LOOK[k]).dataset.size, true));
+  $$(`#${k}Size button`).forEach(b => b.onclick = () => setLook(k, $(LOOK[k]).dataset.view, b.dataset.v, true));
+}
 $$("#dlFilter button").forEach(b => b.onclick = () => { D.filter = b.dataset.v; layoutJobs(); });
 $("#dlQ").addEventListener("input", () => { D.q = $("#dlQ").value; layoutJobs(); });
 
@@ -280,31 +293,51 @@ $("#btnClear").onclick = () => call("clear_finished").then(kick);
 $("#btnOpenDir").onclick = () => call("open_folder");
 
 // ---------- history ----------
+const H = { rows: [], plat: "" };
 let histTimer;
 $("#histQ").addEventListener("input", () => { clearTimeout(histTimer); histTimer = setTimeout(loadHistory, 250); });
+$("#histOpenDir").onclick = () => call("open_folder");
 async function loadHistory() {
-  const rows = await call("history", $("#histQ").value);
-  $("#histCount").textContent = `${rows.length} mục`;
-  $("#hist").innerHTML = rows.map((h, i) => `
-    <div class="job done" data-i="${i}">
-      <div class="thumb">${h.thumb ? `<img referrerpolicy="no-referrer" src="${esc(h.thumb)}" onerror="this.remove()">` : ""}</div>
-      <div class="meta"><div class="title" title="${esc(h.title)}">${esc(h.title || h.url)}</div>
-        <div class="sub"><span class="tag ${esc(h.platform)}">${esc(S.labels[h.platform] || h.platform)}</span>
-        <span>${new Date(h.finished * 1000).toLocaleString("vi-VN")}</span><span class="note">${esc(h.url)}</span></div></div>
-      <div class="acts">
-        ${h.files[0] ? `<button class="ic" data-a="open" title="Mở file">▶</button><button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>` : ""}
-        <button class="ic" data-a="again" title="Tải lại">↻</button>
-        <button class="ic" data-a="del" title="Xoá khỏi lịch sử">🗑</button>
-      </div></div>`).join("") || `<div class="empty">Chưa có lịch sử.</div>`;
-  $("#hist").onclick = e => {
-    const b = e.target.closest("button[data-a]"); if (!b) return;
-    const h = rows[+b.closest(".job").dataset.i];
-    if (b.dataset.a === "open") call("open_file", h.files[0]);
-    if (b.dataset.a === "reveal") call("reveal", h.files[0]);
-    if (b.dataset.a === "again") call("redownload", h.url).then(() => { toast("Đã thêm vào hàng đợi"); kick(); });
-    if (b.dataset.a === "del") call("delete_history", h.platform, h.media_id).then(loadHistory);
-  };
+  const q = $("#histQ").value, rows = await call("history", q);
+  if (q !== $("#histQ").value) return;  // a newer search is on its way
+  H.rows = rows; renderHistory();
 }
+function histCard(h) {
+  const label = S.labels[h.platform] || h.platform, file = h.files[0], el = document.createElement("div");
+  const at = new Date(h.finished * 1000);
+  el.className = "job done"; el._h = h;
+  el.innerHTML = `${thumbHtml(h.thumb, label, file)}
+    <div class="meta"><div class="title" title="${esc(h.title || h.url)}">${esc(cleanTitle(h.title) || h.url)}</div>
+      <div class="sub"><span class="tag ${esc(h.platform)}">${esc(label)}</span>
+      <span title="${esc(at.toLocaleString("vi-VN"))}">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span><span class="note url">${esc(h.url)}</span></div></div>
+    <div class="acts">
+      ${file ? `<button class="ic" data-a="open" title="Mở file">▶</button><button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>` : ""}
+      <button class="ic" data-a="again" title="Tải lại">↻</button>
+      <button class="ic" data-a="del" title="Xoá khỏi lịch sử (không xoá file)">🗑</button>
+    </div>`;
+  return el;
+}
+function renderHistory() {
+  const n = {}; H.rows.forEach(h => (n[h.platform] = (n[h.platform] || 0) + 1));
+  if (!n[H.plat]) H.plat = "";
+  const chip = (v, name, k) => `<button data-v="${esc(v)}" class="${v === H.plat ? "on" : ""}">${esc(name)} <em>${k}</em></button>`;
+  $("#histPlat").innerHTML = chip("", "Tất cả", H.rows.length)
+    + Object.keys(n).sort((a, b) => n[b] - n[a]).map(p => chip(p, S.labels[p] || p, n[p])).join("");
+  const show = H.rows.filter(h => !H.plat || h.platform === H.plat);
+  $("#hist").replaceChildren(...byDay(show, h => h.finished, histCard));
+  $("#histCount").textContent = H.rows.length >= 2000 ? "Đang hiện 2.000 video mới nhất" : "";
+  $("#histEmpty").hidden = show.length > 0;
+  $("#histEmpty").textContent = $("#histQ").value.trim() ? "Không tìm thấy video nào." : "Chưa có lịch sử.";
+}
+$("#histPlat").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { H.plat = b.dataset.v; renderHistory(); } });
+$("#hist").addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const h = b.closest(".job")._h, a = b.dataset.a;
+  if (a === "open") call("open_file", h.files[0]);
+  if (a === "reveal") call("reveal", h.files[0]);
+  if (a === "again") call("redownload", h.url).then(() => { toast("Đã thêm vào hàng đợi"); kick(); });
+  if (a === "del") call("delete_history", h.platform, h.media_id).then(loadHistory);
+});
 
 // ---------- settings ----------
 const form = $("#settings");
@@ -408,7 +441,7 @@ async function boot() {
   S.settings = d.settings; S.labels = d.platforms; S.native = d.native_window;
   $("#ver").textContent = "v" + d.version;
   setQuality(d.settings.quality || "best");
-  setDlLook(d.settings.dl_view, d.settings.dl_size);
+  for (const k in LOOK) setLook(k, d.settings[k + "_view"], d.settings[k + "_size"]);
   fillSettings(d.settings); setFfmpeg(d.ffmpeg); tgStateText(); ytStateText(); $("#warnJs").hidden = d.js_runtime;
   applyChanges(d.snapshot);
   poll();
