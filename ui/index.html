@@ -62,15 +62,27 @@
       <button class="btn ghost sm" id="clipNo">Bỏ qua</button>
     </div>
 
-    <div class="toolbar">
-      <span id="counts" class="muted"></span>
+    <div class="toolbar dlbar">
+      <div class="seg" id="dlFilter">
+        <button data-v="all" class="on">Tất cả <em></em></button><button data-v="active">Đang tải <em></em></button><button data-v="done">Xong <em></em></button><button data-v="failed">Lỗi <em></em></button>
+      </div>
+      <input id="dlQ" class="input" placeholder="Tìm theo tên video…">
+      <span class="grow"></span>
+      <button class="btn ghost sm" id="btnOpenDir">Mở thư mục</button>
+    </div>
+    <div class="toolbar dlacts">
+      <div class="seg" id="dlView" aria-label="Kiểu hiển thị">
+        <button data-v="grid" title="Ảnh lớn, xếp ô">▦ Lưới</button><button data-v="list" title="Mỗi video một dòng, có ảnh">☰ Danh sách</button><button data-v="compact" title="Chỉ có tên, xem được nhiều nhất">≡ Gọn</button>
+      </div>
+      <div class="seg" id="dlSize" aria-label="Cỡ hiển thị">
+        <button data-v="s" title="Cỡ nhỏ">Nhỏ</button><button data-v="m" title="Cỡ vừa">Vừa</button><button data-v="l" title="Cỡ lớn">Lớn</button>
+      </div>
       <span class="grow"></span>
       <button class="btn ghost sm" id="btnPauseAll">Tạm dừng hết</button>
       <button class="btn ghost sm" id="btnResumeAll">Tiếp tục / thử lại</button>
       <button class="btn ghost sm" id="btnClear">Xoá mục đã xong</button>
-      <button class="btn ghost sm" id="btnOpenDir">Mở thư mục</button>
     </div>
-    <div id="jobs" class="list"></div>
+    <div id="jobs" class="list" data-view="grid" data-size="m"></div>
     <div id="empty" class="empty">Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.</div>
   </section>
 

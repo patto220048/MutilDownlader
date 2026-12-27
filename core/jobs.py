@@ -49,6 +49,7 @@ class _Job:
             "title": self.title, "thumb": self.thumb, "media_id": self.media_id, "files": self.files,
             "error": self.error, "hint": self.hint, "done": self.done, "total": self.total,
             "pct": round(min(pct, 100.0), 1), "speed": self.speed, "note": self.note,
+            "created": self.created,
         }
 
 

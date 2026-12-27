@@ -154,65 +154,114 @@ $("#clipNo").onclick = () => ($("#clip").hidden = true);
 window.addEventListener("focus", checkClipboard);
 
 // ---------- job list ----------
+const D = { filter: "all", q: "" };
+const GROUP = { queued: "active", running: "active", waiting: "active", paused: "active", done: "done", skipped: "done", failed: "failed", cancelled: "failed" };
+// hashtags drown the title in the list; the tooltip keeps the full text
+const cleanTitle = t => String(t || "").replace(/#[^\s#]+/g, " ").replace(/\s+/g, " ").trim() || t;
+
+function jobNote(j) {
+  if (j.note) return j.note;
+  if (j.status !== "running") return "";
+  if (j.total) return `${fmtBytes(j.done)} / ${fmtBytes(j.total)}${j.speed ? " · " + fmtBytes(j.speed) + "/s" : ""}`;
+  return j.done ? fmtBytes(j.done) : "";
+}
+const jobState = j => (STATUS[j.status] || j.status) + (j.status === "running" && j.total ? ` ${Math.round(j.pct)}%` : "");
+
 function jobHtml(j) {
   const label = S.labels[j.platform] || j.platform;
-  const thumb = j.thumb ? `<img referrerpolicy="no-referrer" src="${esc(j.thumb)}" onerror="this.remove()">` : "";
-  let sub = "";
-  if (j.status === "running" && j.total) sub = `${fmtBytes(j.done)} / ${fmtBytes(j.total)}${j.speed ? " · " + fmtBytes(j.speed) + "/s" : ""}`;
-  else if (j.status === "running" && j.done) sub = fmtBytes(j.done);
-  const note = j.note || sub;
+  const img = j.thumb ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(j.thumb)}" onload="this.classList.toggle('wide',this.naturalWidth>this.naturalHeight)" onerror="this.remove()">` : "";
   const file = (j.files || [])[0];
+  const finished = GROUP[j.status] === "done";
   const acts = [];
   if (ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="pause" title="Tạm dừng">⏸</button>`, `<button class="ic" data-a="cancel" title="Huỷ">✕</button>`);
   if (["paused", "failed", "cancelled"].includes(j.status)) acts.push(`<button class="ic" data-a="resume" title="${j.status === "paused" ? "Tiếp tục" : "Thử lại"}">↻</button>`);
   if (file) acts.push(`<button class="ic" data-a="open" title="Mở file">▶</button>`, `<button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>`);
-  if (!ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="remove" title="Xoá khỏi danh sách">🗑</button>`);
-  return `<div class="thumb">${thumb || esc(label[0] || "?")}</div>
+  if (!ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="remove" title="Xoá khỏi danh sách (không xoá file)">🗑</button>`);
+  return `<div class="thumb"${file ? ` data-a="open" title="Bấm để mở video"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">▶</i>` : ""}</div>
   <div class="meta">
-    <div class="title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</div>
-    <div class="sub"><span class="tag ${esc(j.platform)}">${esc(label)}</span><span class="st ${j.status}">${STATUS[j.status] || j.status}${j.status === "running" && j.total ? " " + j.pct + "%" : ""}</span><span class="note">${esc(note)}</span></div>
+    <div class="title" title="${esc(j.title || j.url)}">${esc(cleanTitle(j.title) || j.url)}</div>
+    <div class="sub"><span class="tag ${esc(j.platform)}">${esc(label)}</span><span class="st ${j.status}">${jobState(j)}</span><span class="note">${esc(jobNote(j))}</span></div>
     ${j.status === "failed" ? `<div class="err">${esc(j.hint || "")} ${esc((j.error || "").slice(0, 220))}</div>` : ""}
-    <div class="bar"><i style="width:${j.status === "done" || j.status === "skipped" ? 100 : j.pct}%"></i></div>
+    ${finished || j.status === "failed" ? "" : `<div class="bar"><i style="width:${j.pct}%"></i></div>`}
   </div>
   <div class="acts">${acts.join("")}</div>`;
 }
 
+const jobEls = new Map();
+/** Draws one job; returns true when the list has to be laid out again. */
 function renderJob(j) {
-  let el = document.getElementById("job-" + j.id);
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "job-" + j.id;
-    const list = $("#jobs");
-    const after = [...list.children].find(c => +c.id.slice(4) < j.id);
-    list.insertBefore(el, after || null);
+  const sig = JSON.stringify([j.status, j.title, j.thumb, j.files, j.error, j.hint]);
+  let el = jobEls.get(j.id);
+  if (el && el._sig === sig) {  // only the progress moved: keep the picture and the buttons in place
+    $(".st", el).textContent = jobState(j); $(".note", el).textContent = jobNote(j);
+    const bar = $(".bar i", el); if (bar) bar.style.width = j.pct + "%";
+    return false;
   }
-  el.className = "job " + j.status;
-  el.innerHTML = jobHtml(j);
+  if (!el) { el = document.createElement("div"); el.id = "job-" + j.id; jobEls.set(j.id, el); }
+  el._sig = sig; el.className = "job " + j.status; el.innerHTML = jobHtml(j);
+  return true;
 }
 
+function dayName(ts) {
+  const d = new Date(ts * 1000), t = new Date(); d.setHours(0, 0, 0, 0); t.setHours(0, 0, 0, 0);
+  const n = Math.round((t - d) / 864e5);
+  return n <= 0 ? "Hôm nay" : n === 1 ? "Hôm qua" : d.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+/** Filter, newest first, one heading per day. */
+function layoutJobs() {
+  const all = [...S.jobs.values()], q = D.q.trim().toLowerCase();
+  const n = { all: all.length, active: 0, done: 0, failed: 0 };
+  all.forEach(j => n[GROUP[j.status] || "active"]++);
+  $$("#dlFilter button").forEach(b => { b.classList.toggle("on", b.dataset.v === D.filter); $("em", b).textContent = n[b.dataset.v]; });
+  const show = all.filter(j => (D.filter === "all" || (GROUP[j.status] || "active") === D.filter)
+    && (!q || `${j.title} ${j.url} ${S.labels[j.platform] || j.platform}`.toLowerCase().includes(q))).sort((x, y) => y.id - x.id);
+  const nodes = []; let day = null, head = null, count = 0;
+  for (const j of show) {
+    const d = dayName(j.created);
+    if (d !== day) {
+      day = d; count = 0; head = document.createElement("div"); head.className = "dayh";
+      head.innerHTML = `<b></b><span></span>`; head.firstChild.textContent = d; nodes.push(head);
+    }
+    head.lastChild.textContent = `${++count} video`;
+    nodes.push(jobEls.get(j.id));
+  }
+  $("#jobs").replaceChildren(...nodes);
+  const busy = all.filter(j => ACTIVE.has(j.status)).length;
+  $("#badge").hidden = !busy; $("#badge").textContent = busy;
+  $("#btnPauseAll").hidden = !busy;
+  $("#btnResumeAll").hidden = !all.some(j => j.status === "paused" || j.status === "failed");
+  $("#btnClear").hidden = !(n.done || n.failed);
+  $("#empty").hidden = show.length > 0;
+  $("#empty").textContent = all.length ? "Không có video nào khớp bộ lọc." : "Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.";
+}
+
+function setDlLook(view, size, save) {
+  view = ["grid", "list", "compact"].includes(view) ? view : "grid"; size = ["s", "m", "l"].includes(size) ? size : "m";
+  const box = $("#jobs"); box.dataset.view = view; box.dataset.size = size;
+  $$("#dlView button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+  $$("#dlSize button").forEach(b => b.classList.toggle("on", b.dataset.v === size));
+  if (save) call("save_settings", { dl_view: view, dl_size: size }).then(r => (S.settings = r.settings));
+}
+$$("#dlView button").forEach(b => b.onclick = () => setDlLook(b.dataset.v, $("#jobs").dataset.size, true));
+$$("#dlSize button").forEach(b => b.onclick = () => setDlLook($("#jobs").dataset.view, b.dataset.v, true));
+$$("#dlFilter button").forEach(b => b.onclick = () => { D.filter = b.dataset.v; layoutJobs(); });
+$("#dlQ").addEventListener("input", () => { D.q = $("#dlQ").value; layoutJobs(); });
+
 $("#jobs").addEventListener("click", e => {
-  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const b = e.target.closest("[data-a]"); if (!b) return;
   const id = +b.closest(".job").id.slice(4); const j = S.jobs.get(id); const a = b.dataset.a;
   if (a === "open") call("open_file", j.files[0]);
   else if (a === "reveal") call("reveal", j.files[0]);
   else call(a, id).then(kick);
 });
 
-function refreshCounts() {
-  const all = [...S.jobs.values()];
-  const active = all.filter(j => ACTIVE.has(j.status)).length;
-  const done = all.filter(j => j.status === "done").length;
-  const failed = all.filter(j => j.status === "failed").length;
-  $("#counts").textContent = all.length ? `${active} đang chạy/chờ · ${done} xong${failed ? ` · ${failed} lỗi` : ""}` : "";
-  $("#badge").hidden = !active; $("#badge").textContent = active;
-  $("#empty").hidden = all.length > 0;
-}
-
 function applyChanges(r) {
-  for (const id of r.removed || []) { S.jobs.delete(id); document.getElementById("job-" + id)?.remove(); }
-  for (const j of r.jobs || []) { S.jobs.set(j.id, j); renderJob(j); }
+  let dirty = !S.rev;
+  for (const id of r.removed || []) { S.jobs.delete(id); jobEls.get(id)?.remove(); jobEls.delete(id); dirty = true; }
+  for (const j of r.jobs || []) { S.jobs.set(j.id, j); dirty = renderJob(j) || dirty; }
   S.rev = r.rev;
-  refreshCounts();
+  if (dirty) layoutJobs();
 }
 
 // poll fast while something is moving, slowly otherwise
@@ -359,6 +408,7 @@ async function boot() {
   S.settings = d.settings; S.labels = d.platforms; S.native = d.native_window;
   $("#ver").textContent = "v" + d.version;
   setQuality(d.settings.quality || "best");
+  setDlLook(d.settings.dl_view, d.settings.dl_size);
   fillSettings(d.settings); setFfmpeg(d.ffmpeg); tgStateText(); ytStateText(); $("#warnJs").hidden = d.js_runtime;
   applyChanges(d.snapshot);
   poll();

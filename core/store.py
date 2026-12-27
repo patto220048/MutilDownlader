@@ -48,6 +48,8 @@ DEFAULT_SETTINGS = {
     "douyin_per_minute": 18,
     "skip_downloaded": True,
     "watch_clipboard": True,
+    "dl_view": "grid",  # download list: grid | list | compact
+    "dl_size": "m",  # s | m | l
     # viral hunting (GĐ 7)
     "viral_auto": False,          # collect every viral_interval_min while the app is open
     "viral_interval_min": 120,

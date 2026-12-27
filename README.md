@@ -18,6 +18,7 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 
 ## Tính năng
 - Dán nhiều link hoặc cả đoạn văn bản chia sẻ, kéo thả file `.txt`. Khi mở cửa sổ, app gợi ý tải nếu clipboard đang có link.
+- Danh sách tải: chọn kiểu Lưới / Danh sách / Gọn và cỡ Nhỏ / Vừa / Lớn (app nhớ lựa chọn), lọc theo trạng thái, tìm theo tên, nhóm theo ngày. Bấm vào ảnh để mở video.
 - Hàng đợi: tạm dừng, tiếp tục (tải nối tiếp phần đã có), huỷ. Tắt app giữa chừng thì lần mở sau tự chạy tiếp.
 - Bỏ qua link đã tải (theo mã video). Tab Lịch sử có tìm kiếm, mở file, tải lại.
 - Chất lượng: Tốt nhất / 1080p / 720p / MP3. Douyin ưu tiên H.264 để mở được trên mọi máy.
