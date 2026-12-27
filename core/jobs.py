@@ -276,6 +276,32 @@ class JobManager:
             self.store.add_history(j.platform, j.media_id, j.url, j.title, j.thumb, j.files)
         self._set(j, "skipped" if result.get("skipped") else "done",
                   files=j.files, title=j.title, thumb=j.thumb, media_id=j.media_id)
+        if j.media_id:  # the picture link expires: keep a copy, without holding up the next download
+            threading.Thread(target=self.thumb_file, args=(j.platform, j.media_id), daemon=True).start()
+
+    # ---------------------------------------------------------------- cover pictures
+    def thumb_file(self, platform: str, media_id: str) -> Path | None:
+        from . import thumbs
+        from engines.base import find_ffmpeg
+
+        h = self.store.in_history(platform, media_id)
+        if h:
+            url, files = h["thumb"], json.loads(h["files"] or "[]")
+        else:
+            j = next((x for x in list(self._jobs.values()) if x.platform == platform and x.media_id == media_id), None)
+            if not j:
+                return None
+            url, files = j.thumb, j.files
+        return thumbs.ensure(self.store.path.parent / "thumbs", platform, media_id, url, files,
+                             find_ffmpeg(self.settings.get("ffmpeg_path", "")))
+
+    def save_missing_thumbs(self) -> None:
+        """Older downloads, one by one: their links are still dying and their files may be deleted later."""
+        for h in self.store.history(limit=2000):
+            try:
+                self.thumb_file(h["platform"], h["media_id"])
+            except Exception:  # noqa: BLE001 - a picture is never worth an error
+                traceback.print_exc()
 
 
 def route(url: str, platform: str, ctx) -> dict:

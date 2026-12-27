@@ -804,3 +804,52 @@ def test_watch_page_niches_tags_and_suggestions(vdb):
 def test_split_tags():
     from viral.watch import split_tags
     assert split_tags("skincare, #Dưỡng Da;lamdep\n#a #b") == ["skincare", "#Dưỡng Da", "lamdep", "#a", "#b"]
+
+
+# ---------------------------------------------------------------- cover pictures
+JPG = b"\xff\xd8\xff\xe0" + b"0" * 40
+
+
+def _thumb_env(monkeypatch, status=200, body=JPG, frame=b""):
+    from core import http, thumbs
+    calls = []
+
+    def get(url, **k):
+        calls.append(url)
+        return http.Response(status, body, {}, url)
+
+    monkeypatch.setattr(thumbs.http, "urllib_request", get)
+    monkeypatch.setattr(thumbs, "_ffmpeg", lambda exe, before, src, vf, data=None: b"" if data is not None else frame)
+    return thumbs, calls
+
+
+def test_thumb_saved_once_from_link(tmp_path, monkeypatch):
+    thumbs, calls = _thumb_env(monkeypatch)
+    p = thumbs.ensure(tmp_path / "t", "youtube", "a/b?c", "https://x/1.jpg", [], None)
+    assert p.read_bytes() == JPG and p.parent == tmp_path / "t"
+    assert thumbs.ensure(tmp_path / "t", "youtube", "a/b?c", "https://x/1.jpg", [], None) == p
+    assert len(calls) == 1
+    assert thumbs.data_uri(p).startswith("data:image/jpeg;base64,")
+
+
+def test_thumb_dead_link_uses_the_video_file(tmp_path, monkeypatch):
+    thumbs, _ = _thumb_env(monkeypatch, status=403, body=b"no", frame=JPG)
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"x")
+    assert thumbs.ensure(tmp_path / "t", "tiktok", "1", "https://x/1", [str(v)], "ffmpeg").read_bytes() == JPG
+
+
+def test_thumb_without_any_source_is_asked_once(tmp_path, monkeypatch):
+    thumbs, calls = _thumb_env(monkeypatch, status=403, body=b"no", frame=JPG)
+    gone = str(tmp_path / "gone.mp4")
+    for _ in range(2):
+        assert thumbs.ensure(tmp_path / "t", "tiktok", "1", "https://x/1", [gone], "ffmpeg") is None
+    assert len(calls) == 1
+    (tmp_path / "gone.mp4").write_bytes(b"x")  # the file is back
+    assert thumbs.ensure(tmp_path / "t", "tiktok", "1", "https://x/1", [gone], "ffmpeg") is not None
+
+
+def test_thumb_error_page_is_not_saved(tmp_path, monkeypatch):
+    thumbs, _ = _thumb_env(monkeypatch, body=b"<html>login</html>")
+    assert thumbs.ensure(tmp_path / "t", "instagram", "1", "https://x/1", [], None) is None
+    assert not list((tmp_path / "t").glob("*.jpg"))

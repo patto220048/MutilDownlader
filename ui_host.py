@@ -171,6 +171,12 @@ class Api:
             r["files"] = json.loads(r["files"] or "[]")
         return rows
 
+    def thumb(self, platform: str, media_id: str) -> str:
+        """Saved cover picture as a data: URI ('' when there is none)."""
+        from core import thumbs
+        p = self._mgr.thumb_file(platform, media_id)
+        return thumbs.data_uri(p) if p else ""
+
     def redownload(self, url: str):
         self._mgr.add([url], force=True)
 
@@ -694,7 +700,9 @@ def _drop_stale_ui_cache(store_dir: Path) -> None:
         pass
 
 def start(browser: bool = False, port: int = 0) -> int:
-    api = Api(JobManager())
+    mgr = JobManager()
+    api = Api(mgr)
+    threading.Thread(target=mgr.save_missing_thumbs, daemon=True).start()
     if not browser:
         try:
             import webview

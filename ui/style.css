@@ -96,6 +96,7 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .jl .thumb { position: relative; }
 .jl .thumb[data-a] { cursor: pointer; }
 .jl .thumb img { position: absolute; inset: 0; }
+.jl .thumb img:not([src]) { visibility: hidden; }
 .jl .play { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #000a; color: #fff; font-style: normal; font-size: 15px; opacity: 0; transition: opacity .15s; }
 .jl .thumb:hover .play { opacity: 1; }
 .jl .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; overflow-wrap: anywhere; font-size: var(--ft); }

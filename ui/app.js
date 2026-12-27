@@ -165,9 +165,21 @@ function jobNote(j) {
   if (j.total) return `${fmtBytes(j.done)} / ${fmtBytes(j.total)}${j.speed ? " · " + fmtBytes(j.speed) + "/s" : ""}`;
   return j.done ? fmtBytes(j.done) : "";
 }
-/** Card picture: the platform's first letter stays behind it in case the picture has expired. */
-function thumbHtml(thumb, label, file) {
-  const img = thumb ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(thumb)}" onload="this.classList.toggle('wide',this.naturalWidth>this.naturalHeight)" onerror="this.remove()">` : "";
+// Pictures come from the copy on disk (platform links expire), asked for once a card scrolls into view.
+const saved = new Map();  // "platform/id" -> data: URI, '' = none
+const seen = new IntersectionObserver(es => es.forEach(async e => {
+  if (!e.isIntersecting) return;
+  const img = e.target, k = img.dataset.k, i = k.indexOf("/"); seen.unobserve(img);
+  if (!saved.has(k)) saved.set(k, call("thumb", k.slice(0, i), k.slice(i + 1)).then(u => (typeof u === "string" ? u : ""), () => ""));
+  const uri = await saved.get(k);
+  if (uri) img.src = uri; else { saved.delete(k); if (img.dataset.url) img.src = img.dataset.url; else img.remove(); }
+}), { rootMargin: "300px" });
+const watchThumbs = el => $$("img[data-k]", el).forEach(i => seen.observe(i));
+
+/** Card picture: the platform's first letter stays behind it in case there is no picture. */
+function thumbHtml(thumb, label, file, key) {
+  const src = key ? `data-k="${esc(key)}" data-url="${esc(thumb)}"` : `src="${esc(thumb)}"`;
+  const img = thumb || key ? `<img referrerpolicy="no-referrer" ${src} onload="this.classList.toggle('wide',this.naturalWidth>this.naturalHeight)" onerror="this.remove()">` : "";
   return `<div class="thumb"${file ? ` data-a="open" title="Bấm để mở video"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">▶</i>` : ""}</div>`;
 }
 const jobState = j => (STATUS[j.status] || j.status) + (j.status === "running" && j.total ? ` ${Math.round(j.pct)}%` : "");
@@ -181,7 +193,7 @@ function jobHtml(j) {
   if (["paused", "failed", "cancelled"].includes(j.status)) acts.push(`<button class="ic" data-a="resume" title="${j.status === "paused" ? "Tiếp tục" : "Thử lại"}">↻</button>`);
   if (file) acts.push(`<button class="ic" data-a="open" title="Mở file">▶</button>`, `<button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>`);
   if (!ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="remove" title="Xoá khỏi danh sách (không xoá file)">🗑</button>`);
-  return `${thumbHtml(j.thumb, label, file)}
+  return `${thumbHtml(j.thumb, label, file, finished && j.media_id ? j.platform + "/" + j.media_id : "")}
   <div class="meta">
     <div class="title" title="${esc(j.title || j.url)}">${esc(cleanTitle(j.title) || j.url)}</div>
     <div class="sub"><span class="tag ${esc(j.platform)}">${esc(label)}</span><span class="st ${j.status}">${jobState(j)}</span><span class="note">${esc(jobNote(j))}</span></div>
@@ -202,7 +214,7 @@ function renderJob(j) {
     return false;
   }
   if (!el) { el = document.createElement("div"); el.id = "job-" + j.id; jobEls.set(j.id, el); }
-  el._sig = sig; el.className = "job " + j.status; el.innerHTML = jobHtml(j);
+  el._sig = sig; el.className = "job " + j.status; el.innerHTML = jobHtml(j); watchThumbs(el);
   return true;
 }
 
@@ -306,7 +318,7 @@ function histCard(h) {
   const label = S.labels[h.platform] || h.platform, file = h.files[0], el = document.createElement("div");
   const at = new Date(h.finished * 1000);
   el.className = "job done"; el._h = h;
-  el.innerHTML = `${thumbHtml(h.thumb, label, file)}
+  el.innerHTML = `${thumbHtml(h.thumb, label, file, h.platform + "/" + h.media_id)}
     <div class="meta"><div class="title" title="${esc(h.title || h.url)}">${esc(cleanTitle(h.title) || h.url)}</div>
       <div class="sub"><span class="tag ${esc(h.platform)}">${esc(label)}</span>
       <span title="${esc(at.toLocaleString("vi-VN"))}">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span><span class="note url">${esc(h.url)}</span></div></div>
@@ -315,6 +327,7 @@ function histCard(h) {
       <button class="ic" data-a="again" title="Tải lại">↻</button>
       <button class="ic" data-a="del" title="Xoá khỏi lịch sử (không xoá file)">🗑</button>
     </div>`;
+  watchThumbs(el);
   return el;
 }
 function renderHistory() {
