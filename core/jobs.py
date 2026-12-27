@@ -34,6 +34,7 @@ class _Job:
         self.error = row.get("error") or ""
         self.hint = ""
         self.force = bool(row.get("force"))
+        self.project = row.get("project") or ""
         self.created = row.get("created") or time.time()
         self.done = 0
         self.total = 0
@@ -49,7 +50,7 @@ class _Job:
             "title": self.title, "thumb": self.thumb, "media_id": self.media_id, "files": self.files,
             "error": self.error, "hint": self.hint, "done": self.done, "total": self.total,
             "pct": round(min(pct, 100.0), 1), "speed": self.speed, "note": self.note,
-            "created": self.created,
+            "created": self.created, "project": self.project,
         }
 
 
@@ -92,11 +93,9 @@ class _Ctx:
             self.mgr._touch(j)
 
     def out_dir(self, platform: str) -> Path:
-        from engines.base import PLATFORM_LABEL
+        from .projects import folder
 
-        base = Path(self.settings["out_dir"]).expanduser()
-        if self.settings.get("subfolder_per_platform", True):
-            base = base / PLATFORM_LABEL.get(platform, platform)
+        base = folder(self.settings, platform, self.job.project)
         base.mkdir(parents=True, exist_ok=True)
         return base
 
@@ -161,7 +160,7 @@ class JobManager:
         return any(j.status in ACTIVE for j in self._jobs.values())
 
     # ---------------------------------------------------------------- commands
-    def add(self, urls: list[str], force: bool = False) -> list[int]:
+    def add(self, urls: list[str], force: bool = False, project: str = "") -> list[int]:
         from engines.base import detect_platform
 
         ids = []
@@ -171,8 +170,8 @@ class JobManager:
                 continue
             active.add(u)
             platform = detect_platform(u)
-            jid = self.store.add_job(u, platform, force)
-            row = {"id": jid, "url": u, "platform": platform, "status": "queued", "force": force}
+            jid = self.store.add_job(u, platform, force, project)
+            row = {"id": jid, "url": u, "platform": platform, "status": "queued", "force": force, "project": project}
             j = _Job(row)
             with self._lock:
                 self._jobs[jid] = j
@@ -273,11 +272,26 @@ class JobManager:
         j.media_id = result.get("media_id") or j.media_id
         j.note = "Đã tải trước đó, bỏ qua" if result.get("skipped") else ""
         if not result.get("skipped") and j.media_id:
-            self.store.add_history(j.platform, j.media_id, j.url, j.title, j.thumb, j.files)
+            self.store.add_history(j.platform, j.media_id, j.url, j.title, j.thumb, j.files, j.project)
+            self._refresh_lost(j)
+        elif result.get("skipped") and j.media_id:  # it stays where it was downloaded the first time
+            prev = self.store.in_history(j.platform, j.media_id) or {}
+            if j.project and prev.get("project", "") != j.project:
+                j.note += " (chưa chuyển vào dự án)"
+            j.project = prev.get("project") or ""
         self._set(j, "skipped" if result.get("skipped") else "done",
-                  files=j.files, title=j.title, thumb=j.thumb, media_id=j.media_id)
+                  files=j.files, title=j.title, thumb=j.thumb, media_id=j.media_id, project=j.project)
         if j.media_id:  # the picture link expires: keep a copy, without holding up the next download
             threading.Thread(target=self.thumb_file, args=(j.platform, j.media_id), daemon=True).start()
+
+    def _refresh_lost(self, j: _Job) -> None:
+        """Older list entries of a video whose file was gone point at the new download."""
+        for o in list(self._jobs.values()):
+            if (o is not j and (o.platform, o.media_id) == (j.platform, j.media_id) and o.status in ("done", "skipped")
+                    and not any(os.path.exists(f) for f in o.files)):
+                o.files, o.project = list(j.files), j.project
+                self.store.update_job(o.id, files=o.files, project=o.project)
+                self._touch(o)
 
     # ---------------------------------------------------------------- cover pictures
     def thumb_file(self, platform: str, media_id: str) -> Path | None:

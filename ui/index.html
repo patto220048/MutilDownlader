@@ -28,8 +28,8 @@
         <div class="seg" id="quality">
           <button data-q="best">Tốt nhất</button><button data-q="1080">1080p</button><button data-q="720">720p</button><button data-q="mp3">MP3</button>
         </div>
-        <label class="chk"><input type="checkbox" id="force"> Tải lại cả link đã tải</label>
-        <span class="grow"></span>
+        <label class="chk"><input type="checkbox" id="force"> Tải lại link đã tải</label>
+        <label class="proj" title="Video tải về sẽ nằm trong thư mục mang tên dự án. Để trống: lưu như bình thường."><input id="dlProject" class="input" list="projList" placeholder="🗂 Dự án (không có)" maxlength="60"></label>
         <button class="btn ghost" id="btnPaste">Dán</button>
         <button class="btn primary" id="btnAdd">Tải xuống</button>
       </div>
@@ -64,8 +64,9 @@
 
     <div class="toolbar dlbar">
       <div class="seg" id="dlFilter">
-        <button data-v="all" class="on">Tất cả <em></em></button><button data-v="active">Đang tải <em></em></button><button data-v="done">Xong <em></em></button><button data-v="failed">Lỗi <em></em></button>
+        <button data-v="all" class="on">Tất cả <em></em></button><button data-v="active">Đang tải <em></em></button><button data-v="done">Xong <em></em></button><button data-v="failed">Lỗi <em></em></button><button data-v="gone" title="File không còn ở chỗ cũ">Mất file <em></em></button>
       </div>
+      <select id="dlProjF" class="input psel" title="Lọc theo dự án"></select>
       <input id="dlQ" class="input" placeholder="Tìm theo tên video…">
       <span class="grow"></span>
       <button class="btn ghost sm" id="btnOpenDir">Mở thư mục</button>
@@ -170,6 +171,7 @@
   <section id="tab-hist" class="tab">
     <div class="toolbar dlbar">
       <div class="seg" id="histPlat"></div>
+      <select id="histProjF" class="input psel" title="Lọc theo dự án"></select>
       <input id="histQ" class="input" placeholder="Tìm theo tên, link, mã…">
       <span class="grow"></span>
       <button class="btn ghost sm" id="histOpenDir">Mở thư mục</button>
@@ -187,6 +189,19 @@
     <div id="hist" class="list jl" data-view="grid" data-size="m"></div>
     <div id="histEmpty" class="empty" hidden></div>
   </section>
+
+  <datalist id="projList"></datalist>
+  <div id="selBar" class="selbar" hidden>
+    <b id="selN"></b>
+    <button class="btn ghost sm" id="selAll">Chọn tất cả đang hiện</button>
+    <button class="btn ghost sm" id="selNone">Bỏ chọn</button>
+    <span class="grow"></span>
+    <input id="selProj" class="input" list="projList" placeholder="Tên dự án…" maxlength="60">
+    <button class="btn primary sm" id="selMove">Chuyển vào dự án</button>
+    <button class="btn ghost sm" id="selCopy">Chép ra thư mục…</button>
+    <button class="btn ghost sm" id="selAgain">Tải lại</button>
+    <button class="btn ghost sm" id="selDel"></button>
+  </div>
 
   <!-- ======================= CÀI ĐẶT ======================= -->
   <section id="tab-set" class="tab">

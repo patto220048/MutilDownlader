@@ -52,6 +52,7 @@ DEFAULT_SETTINGS = {
     "dl_size": "m",  # s | m | l
     "hist_view": "grid",  # history page, same choices
     "hist_size": "m",
+    "dl_project": "",  # project that new links go to
     # viral hunting (GĐ 7)
     "viral_auto": False,          # collect every viral_interval_min while the app is open
     "viral_interval_min": 120,
@@ -171,6 +172,9 @@ class Store:
         self._db = sqlite3.connect(self.path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(SCHEMA)
+        for t in ("jobs", "history"):  # '' = no project
+            if "project" not in {r[1] for r in self._db.execute(f"PRAGMA table_info({t})")}:
+                self._db.execute(f"ALTER TABLE {t} ADD COLUMN project TEXT DEFAULT ''")
         self._db.commit()
 
     def _exec(self, sql: str, args: tuple = ()) -> sqlite3.Cursor:
@@ -214,11 +218,11 @@ class Store:
         return self.settings()
 
     # jobs
-    def add_job(self, url: str, platform: str, force: bool = False) -> int:
+    def add_job(self, url: str, platform: str, force: bool = False, project: str = "") -> int:
         now = time.time()
         cur = self._exec(
-            "INSERT INTO jobs (url, platform, status, force, created, updated) VALUES (?,?,?,?,?,?)",
-            (url, platform, "queued", int(force), now, now),
+            "INSERT INTO jobs (url, platform, status, force, created, updated, project) VALUES (?,?,?,?,?,?,?)",
+            (url, platform, "queued", int(force), now, now, project),
         )
         return int(cur.lastrowid)
 
@@ -260,11 +264,20 @@ class Store:
         rows = self._all("SELECT * FROM history WHERE platform=? AND media_id=?", (platform, media_id))
         return rows[0] if rows else None
 
-    def add_history(self, platform: str, media_id: str, url: str, title: str, thumb: str, files: list) -> None:
+    def add_history(self, platform: str, media_id: str, url: str, title: str, thumb: str, files: list,
+                    project: str = "") -> None:
         self._exec(
-            "INSERT OR REPLACE INTO history VALUES (?,?,?,?,?,?,?)",
-            (platform, media_id, url, title, thumb, json.dumps(files, ensure_ascii=False), time.time()),
+            "INSERT OR REPLACE INTO history (platform, media_id, url, title, thumb, files, finished, project) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (platform, media_id, url, title, thumb, json.dumps(files, ensure_ascii=False), time.time(), project),
         )
+
+    def set_history_place(self, platform: str, media_id: str, files: list, project: str) -> None:
+        self._exec("UPDATE history SET files=?, project=? WHERE platform=? AND media_id=?",
+                   (json.dumps(files, ensure_ascii=False), project, platform, media_id))
+
+    def history_projects(self) -> list[dict]:
+        return self._all("SELECT DISTINCT project FROM history WHERE project<>''")
 
     def history(self, query: str = "", limit: int = 300) -> list[dict]:
         like = f"%{query}%"

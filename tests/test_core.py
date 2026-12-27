@@ -853,3 +853,123 @@ def test_thumb_error_page_is_not_saved(tmp_path, monkeypatch):
     thumbs, _ = _thumb_env(monkeypatch, body=b"<html>login</html>")
     assert thumbs.ensure(tmp_path / "t", "instagram", "1", "https://x/1", [], None) is None
     assert not list((tmp_path / "t").glob("*.jpg"))
+
+
+# ---------------------------------------------------------------- projects, many videos at once
+@pytest.fixture
+def pmgr(tmp_path):
+    """Manager with two finished videos (one also in history twice in the list), nothing is downloaded."""
+    from core.jobs import JobManager
+    from core.store import Store
+    s = Store(tmp_path / "d.db")
+    out = tmp_path / "out"
+    s.save_settings({"out_dir": str(out)})
+    (out / "TikTok").mkdir(parents=True)
+    for m in ("1", "2"):
+        f = out / "TikTok" / f"v{m}.mp4"
+        f.write_bytes(b"video" + m.encode())
+        s.add_history("tiktok", m, f"https://www.tiktok.com/@a/video/{m}", f"t{m}", "", [str(f)])
+        for _ in range(2 if m == "1" else 1):
+            s.update_job(s.add_job(f"https://www.tiktok.com/@a/video/{m}", "tiktok"), status="done", media_id=m, files=[str(f)])
+    return JobManager(s)
+
+
+def _files(mgr, mid):
+    return ({f for j in mgr._jobs.values() if j.media_id == mid for f in j.files}
+            | set(json.loads(mgr.store.in_history("tiktok", mid)["files"])))
+
+
+def test_project_moves_file_and_every_record(pmgr):
+    from core import projects
+    r = projects.assign(pmgr, [{"id": next(j.id for j in pmgr._jobs.values() if j.media_id == "1")}], " Rubik: tuần 1 ")
+    assert (r["moved"], r["project"]) == (1, "Rubik tuần 1")
+    (f,) = _files(pmgr, "1")
+    assert Path(f).read_bytes() == b"video1" and Path(f).parent.name == "Rubik tuần 1"
+    assert {j.project for j in pmgr._jobs.values() if j.media_id == "1"} == {"Rubik tuần 1"}
+    assert projects.names(pmgr) == ["Rubik tuần 1"]
+    projects.assign(pmgr, [{"p": "tiktok", "m": "2"}], "RUBIK TUẦN 1")  # same folder on Windows
+    assert projects.names(pmgr) == ["Rubik tuần 1"]
+    projects.assign(pmgr, [{"p": "tiktok", "m": "1"}], "")
+    (f,) = _files(pmgr, "1")
+    assert Path(f).parent.name == "TikTok" and Path(f).exists()
+
+
+def test_project_never_overwrites_and_keeps_open_files(pmgr, monkeypatch):
+    from core import projects
+    out = Path(pmgr.settings["out_dir"])
+    (out / "P").mkdir()
+    (out / "P" / "v1.mp4").write_bytes(b"other")
+    projects.assign(pmgr, [{"p": "tiktok", "m": "1"}], "P")
+    assert (out / "P" / "v1.mp4").read_bytes() == b"other"
+    assert (out / "P" / "v1 (2).mp4").read_bytes() == b"video1"
+
+    def locked(a, b):
+        raise PermissionError(32, "in use")
+    monkeypatch.setattr(projects.os, "rename", locked)
+    r = projects.assign(pmgr, [{"p": "tiktok", "m": "2"}], "P")
+    assert (r["locked"], r["moved"]) == (1, 0)
+    assert _files(pmgr, "2") == {str(out / "TikTok" / "v2.mp4")}
+    assert pmgr.store.in_history("tiktok", "2")["project"] == ""
+
+
+def test_project_album_moves_as_a_folder(pmgr):
+    from core import projects
+    out = Path(pmgr.settings["out_dir"])
+    al = out / "Douyin" / "album [9]"
+    al.mkdir(parents=True)
+    fs = [al / "01.jpg", al / "02.jpg"]
+    [f.write_bytes(b"i") for f in fs]
+    pmgr.store.add_history("douyin", "9", "https://d/9", "a", "", [str(f) for f in fs])
+    projects.assign(pmgr, [{"p": "douyin", "m": "9"}], "P")
+    assert sorted(p.name for p in (out / "P" / "album [9]").iterdir()) == ["01.jpg", "02.jpg"]
+    assert not al.exists() and (out / "Douyin").exists()
+
+
+def test_project_skips_a_running_download_and_new_links_go_to_the_project(pmgr):
+    from core import projects
+    from core.jobs import _Ctx
+    j = next(iter(pmgr._jobs.values()))
+    j.status = "running"
+    assert projects.assign(pmgr, [{"id": j.id}], "P")["busy"] == 1
+    j.project = "P"
+    assert _Ctx(pmgr, j, pmgr.settings).out_dir("tiktok") == Path(pmgr.settings["out_dir"]) / "P"
+
+
+def test_copy_keeps_the_original_and_reports_missing(pmgr, tmp_path):
+    from core import projects
+    a, b = [json.loads(pmgr.store.in_history("tiktok", m)["files"])[0] for m in "12"]
+    Path(b).unlink()
+    items = [{"p": "tiktok", "m": "1"}, {"p": "tiktok", "m": "2"}]
+    for _ in range(2):  # the second time nothing is duplicated
+        r = projects.copy_to(pmgr, items, str(tmp_path / "x"))
+        assert (r["copied"], r["missing"]) == (1, 1)
+    assert Path(a).exists() and [p.name for p in (tmp_path / "x").iterdir()] == ["v1.mp4"]
+    assert projects.missing([a, b]) == [b]
+    assert "error" in projects.copy_to(pmgr, items, "abc")
+
+
+def test_redownload_repairs_list_entries_with_a_lost_file(pmgr, monkeypatch, tmp_path):
+    from core import jobs, projects
+    Path(json.loads(pmgr.store.in_history("tiktok", "1")["files"])[0]).unlink()
+    projects.assign(pmgr, [{"p": "tiktok", "m": "1"}], "P")
+    new = tmp_path / "new.mp4"
+
+    def fake(url, platform, ctx):
+        new.write_bytes(b"n")
+        return {"media_id": "1", "title": "t1", "files": [str(new)]}
+    monkeypatch.setattr(jobs, "route", fake)
+    assert projects.redownload(pmgr, [{"p": "tiktok", "m": "1"}]) == 1
+    pmgr.wait_all(0.05)
+    assert _files(pmgr, "1") == {str(new)}
+    assert pmgr.store.in_history("tiktok", "1")["project"] == "P"
+
+
+def test_old_database_gets_the_project_column(tmp_path):
+    import sqlite3
+    from core import store
+    c = sqlite3.connect(tmp_path / "o.db")
+    c.executescript(store.SCHEMA)
+    c.execute("INSERT INTO history VALUES ('tiktok','1','u','t','','[]',1)")
+    c.commit()
+    c.close()
+    assert store.Store(tmp_path / "o.db").history()[0]["project"] == ""

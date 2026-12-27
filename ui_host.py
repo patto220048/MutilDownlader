@@ -73,9 +73,11 @@ class Api:
         return self._mgr.changes(int(rev or 0))
 
     # ---- jobs
-    def add(self, text: str, force: bool = False) -> dict:
+    def add(self, text: str, force: bool = False, project: str = "") -> dict:
+        from core import projects
         urls = extract_urls(text)
-        ids = self._mgr.add(urls, force=bool(force)) if urls else []
+        name = projects.clean_name(project, projects.names(self._mgr))
+        ids = self._mgr.add(urls, force=bool(force), project=name) if urls else []
         return {"added": len(ids)}
 
     def list_channel(self, url: str, limit: int = 100) -> dict:
@@ -123,10 +125,40 @@ class Api:
             if j["status"] in ("paused", "failed"):
                 self._mgr.resume(j["id"])
 
+    # ---- many videos at once, projects
+    def projects(self) -> list:
+        from core import projects
+        return projects.names(self._mgr)
+
+    def assign_project(self, items: list, project: str) -> dict:
+        from core import projects
+        return projects.assign(self._mgr, items, project)
+
+    def copy_files(self, items: list, dest: str) -> dict:
+        from core import projects
+        return projects.copy_to(self._mgr, items, dest)
+
+    def redownload_many(self, items: list) -> int:
+        from core import projects
+        return projects.redownload(self._mgr, items)
+
+    def remove_many(self, items: list) -> None:
+        for it in items or []:
+            if it.get("id") is not None:
+                self._mgr.remove(int(it["id"]))
+            else:
+                self._mgr.store.delete_history(it.get("p", ""), it.get("m", ""))
+
+    def missing(self, paths: list) -> list:
+        from core import projects
+        return projects.missing(paths)
+
     # ---- files
-    def open_file(self, path: str):
-        if path and Path(path).exists():
-            os.startfile(path)  # type: ignore[attr-defined]
+    def open_file(self, path: str) -> bool:
+        if not path or not Path(path).exists():
+            return False
+        os.startfile(path)  # type: ignore[attr-defined]
+        return True
 
     def reveal(self, path: str):
         p = Path(path)
