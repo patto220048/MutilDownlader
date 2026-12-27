@@ -174,7 +174,6 @@
       <select id="histProjF" class="input psel" title="Lọc theo dự án"></select>
       <input id="histQ" class="input" placeholder="Tìm theo tên, link, mã…">
       <span class="grow"></span>
-      <button class="btn ghost sm" id="histOpenDir">Mở thư mục</button>
     </div>
     <div class="toolbar dlacts">
       <div class="seg" id="histView" aria-label="Kiểu hiển thị">
@@ -185,11 +184,22 @@
       </div>
       <span class="grow"></span>
       <span id="histCount" class="muted"></span>
+      <button class="btn ghost sm" id="histOpenDir">Mở thư mục</button>
     </div>
     <div id="hist" class="list jl" data-view="grid" data-size="m"></div>
     <div id="histEmpty" class="empty" hidden></div>
   </section>
 
+  <div id="pModal" class="pview" hidden>
+    <div class="phead"><b id="pPos"></b><span id="pTitle"></span><span id="pTags"></span><button class="ic" id="pClose" title="Đóng (Esc)">✕</button></div>
+    <div class="pbody"><button class="parrow" id="pPrev" title="Video trước (←)">‹</button><div id="pStage"></div><button class="parrow" id="pNext" title="Video sau (→)">›</button></div>
+    <div class="pfoot">
+      <button class="btn primary sm" id="pPick"></button>
+      <button class="btn ghost sm" id="pOpen">Mở bằng trình phát khác</button>
+      <button class="btn ghost sm" id="pReveal">Mở thư mục chứa</button>
+      <span class="muted">← → chuyển video · Shift + ← → tua 5 giây · Space dừng / phát · S chọn · M tắt tiếng</span>
+    </div>
+  </div>
   <datalist id="projList"></datalist>
   <div id="selBar" class="selbar" hidden>
     <b id="selN"></b>

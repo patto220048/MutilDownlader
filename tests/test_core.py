@@ -973,3 +973,80 @@ def test_old_database_gets_the_project_column(tmp_path):
     c.commit()
     c.close()
     assert store.Store(tmp_path / "o.db").history()[0]["project"] == ""
+
+
+# ---------------------------------------------------------------- built-in player
+def _get(url, **h):
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=5) as r:
+            return r.status, r.read(), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, b"", e.headers
+
+
+def test_player_serves_only_registered_downloads(tmp_path, monkeypatch):
+    from viral import media
+    monkeypatch.setattr(media, "preview_dir", lambda: tmp_path)
+    f = tmp_path / "Tên có dấu #1.mp3"
+    f.write_bytes(b"0123456789")
+    u = media.local_url(f)
+    st, body, head = _get(u, Range="bytes=2-4")
+    assert (st, body, head["Content-Type"]) == (206, b"234", "audio/mpeg")
+    assert _get(u)[1] == b"0123456789"
+    assert _get(u[:-3] + "000")[0] == 404
+    assert _get(u.split("/local/")[0] + "/local/../../x")[0] == 404
+    assert _get(u.replace(media._Handler.token, "0" * 24))[0] == 404
+
+
+def test_play_picks_the_original_or_a_copy(pmgr, monkeypatch, tmp_path):
+    import ui_host
+    from viral import media
+    api = ui_host.Api.__new__(ui_host.Api)
+    api._mgr = pmgr
+    asked = []
+
+    class Conv:
+        key, error = "ab12", "hỏng"
+        done = threading.Event()
+    Conv.done.set()
+    monkeypatch.setattr(ui_host, "find_ffmpeg", lambda *_: "ff")
+    monkeypatch.setattr(media, "video_codec", lambda p, ff: "hevc" if p.name == "v2.mp4" else "h264")
+    monkeypatch.setattr(media, "converted", lambda p: None)
+    monkeypatch.setattr(media, "convert", lambda p, ff, alone=True: asked.append(alone) or Conv)
+    one, two = {"p": "tiktok", "m": "1"}, {"p": "tiktok", "m": "2"}
+    assert api.play(two)["copy"] is False           # raw: the window may be able to play it
+    assert api.play(one, 0, "auto")["copy"] is False and not asked
+    assert api.play(two, 0, "auto")["live"] and api.play(two, 0, "prepare")["live"]
+    assert asked == [True, False]                   # preparing the next one must not stop the current one
+    assert "hỏng" in api.play(two, 0, "wait")["error"]
+    monkeypatch.setattr(media, "converted", lambda p: tmp_path / "c_1.mp4")
+    assert api.play(two, 0, "auto")["src"].endswith("/c_1.mp4")
+    assert api.play(one, 5)["gone"] and api.play({"p": "x", "m": "y"})["gone"]
+    monkeypatch.setattr(ui_host, "find_ffmpeg", lambda *_: None)
+    assert "ffmpeg" in api.play(two, 0, "copy")["error"]
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffmpeg"), reason="needs ffmpeg")
+def test_conversion_streams_while_running_and_can_be_stopped(tmp_path, monkeypatch):
+    import subprocess
+    from viral import media
+    d = tmp_path / "p"
+    d.mkdir()
+    monkeypatch.setattr(media, "preview_dir", lambda: d)
+    src = tmp_path / "a.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x240:d=2", str(src)], check=True)
+    c = media.convert(src, "ffmpeg")
+    assert media.convert(src, "ffmpeg", alone=False) is c or c.done.is_set()
+    st, body, _ = _get(media.live_url(c))
+    assert st == 200 and body[4:8] == b"ftyp"
+    assert c.done.wait(20) and not c.error and media.converted(src)
+    assert _get(media.preview_url(media.converted(src)))[0] == 200
+    other = tmp_path / "b.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=1280x720:d=60", "-preset", "ultrafast", str(other)], check=True)
+    c = media.convert(other, "ffmpeg")
+    media.stop_conversions()
+    assert c.done.wait(10) and c.error and not media.converted(other)
+    media._prune()
+    assert [p.suffix for p in d.iterdir()] == [".mp4"]

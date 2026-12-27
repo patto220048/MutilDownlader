@@ -1,20 +1,22 @@
 """Popup helpers: play a video in place (cached preview copy) and read its comments."""
 from __future__ import annotations
 
+import hashlib
 import http.server
 import os
 import re
 import secrets
 import socketserver
+import subprocess
 import threading
 from pathlib import Path
 
 from core.errors import Blocked, NeedLogin, NetworkError
 from core.store import data_dir
 
-PREVIEW_KEEP = 40
+PREVIEW_KEEP = 60
 _server = None
-_lock = threading.Lock()
+_lock = threading.RLock()
 _fetching: dict[str, threading.Event] = {}
 
 
@@ -26,7 +28,8 @@ def preview_dir() -> Path:
 
 def _prune() -> None:
     files = sorted(preview_dir().glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-    for p in files[PREVIEW_KEEP:]:
+    busy = {c.part for c in list(_conversions.values())}
+    for p in files[PREVIEW_KEEP:] + [p for p in preview_dir().glob("c_*.part") if p not in busy]:
         try:
             p.unlink()
         except OSError:
@@ -98,15 +101,50 @@ def fetch_preview(video_id: str, url: str, proxy: str = "") -> Path:
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
-    """Serves preview/<id>.mp4 with Range support (seeking) to the app's own page only."""
+    """Serves preview/<id>.mp4 and registered downloads with Range support (seeking) to the app's own page only."""
     token = ""
+    local: dict[str, Path] = {}  # key -> downloaded file; nothing else on the disk can be asked for
 
     def log_message(self, *a):
         pass
 
+    live: dict[str, "_Conversion"] = {}
+
+    def _live(self, c) -> None:
+        """The growing file from its start; the connection closes when the conversion is complete."""
+        while not c.part.exists() and not c.written.wait(.03):
+            pass
+        try:
+            with open(c.part, "rb") as fh:
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                while True:
+                    end = c.written.is_set()  # before reading: what was written until then is in this read
+                    chunk = fh.read(256 * 1024)
+                    if chunk:
+                        self.wfile.write(chunk)
+                    elif end:
+                        break
+                    else:
+                        c.written.wait(.04)
+        except FileNotFoundError:
+            self.send_error(404)
+        except (ConnectionError, OSError):
+            pass
+        if c.done.is_set():
+            _prune()
+
     def do_GET(self):
-        m = re.fullmatch(rf"/{self.token}/([A-Za-z0-9_-]+)\.mp4", self.path.split("?")[0])
-        f = preview_dir() / f"{m.group(1)}.mp4" if m else None
+        path = self.path.split("?")[0]
+        lv = re.fullmatch(rf"/{self.token}/live/([0-9a-f]+)", path)
+        if lv and lv.group(1) in self.live:
+            return self._live(self.live[lv.group(1)])
+        m = re.fullmatch(rf"/{self.token}/([A-Za-z0-9_-]+)\.mp4", path)
+        k = re.fullmatch(rf"/{self.token}/local/([0-9a-f]+)", path)
+        f = preview_dir() / f"{m.group(1)}.mp4" if m else self.local.get(k.group(1)) if k else None
         if not f or not f.is_file():
             self.send_error(404)
             return
@@ -124,7 +162,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         else:
             self.send_response(200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", TYPES.get(f.suffix.lower(), "video/mp4"))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -147,15 +185,141 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
 
 
+TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska",
+         ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+         ".webp": "image/webp"}
+COPY_SECONDS = 300  # a converted copy covers the first minutes only
+
+
+def _key(path: Path) -> str:
+    st = path.stat()
+    return hashlib.sha1(f"{path}|{st.st_size}|{st.st_mtime_ns}".encode()).hexdigest()[:20]
+
+
+def local_url(path: Path) -> str:
+    """Address of a downloaded file for the built-in player."""
+    k = _key(path)
+    _Handler.local[k] = path
+    return f"{_base()}/local/{k}"
+
+
+def video_codec(path: Path, ffmpeg: str) -> str:
+    k = _key(path)
+    if k not in _codecs:
+        try:
+            r = subprocess.run([ffmpeg, "-hide_banner", "-i", str(path)], stdin=subprocess.DEVNULL, capture_output=True,
+                               timeout=20, creationflags=0x08000000)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        m = re.search(rb"Video: (\w+)", r.stderr)
+        _codecs[k] = m.group(1).decode() if m else ""
+    return _codecs[k]
+
+
+class _Conversion:
+    """Small H.264 copy of a video the app window cannot decode (H.265). It can be watched while it is being made:
+    ffmpeg writes a fragmented file that /live/ sends out as it grows; the finished copy can be sought in."""
+
+    def __init__(self, path: Path, ffmpeg: str):
+        self.key = _key(path)
+        self.out = preview_dir() / f"c_{self.key}.mp4"
+        self.part = preview_dir() / f"c_{self.key}.{secrets.token_hex(3)}.part"
+        self.written, self.done = threading.Event(), threading.Event()
+        self.error, self.stopped, self.proc = "", False, None
+        self._cmd = lambda: [
+            ffmpeg, "-v", "error", "-y", "-i", str(path), "-t", str(COPY_SECONDS), "-map", "0:v:0", "-map", "0:a:0?",
+            "-vf", "scale='if(gt(iw,ih),min(960,iw),min(540,iw))':-2", "-c:v", "libx264", "-preset", "superfast",
+            "-tune", "zerolatency", "-crf", "25", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", str(self.part)]
+        self._ffmpeg = ffmpeg
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _call(self, cmd: list) -> None:
+        with _lock:
+            if self.stopped:
+                raise OSError("stopped")
+            self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.PIPE, creationflags=0x08000000)
+        err = self.proc.communicate()[1]
+        if self.proc.returncode:
+            raise OSError((err.decode("utf-8", "replace").strip() or "ffmpeg lỗi")[-200:])
+
+    def _run(self) -> None:
+        tmp = self.out.with_suffix(".tmp")
+        try:
+            self._call(self._cmd())
+            self.written.set()
+            self._call([self._ffmpeg, "-v", "error", "-y", "-i", str(self.part), "-c", "copy", "-movflags", "+faststart",
+                        "-f", "mp4", str(tmp)])
+            tmp.replace(self.out)
+        except OSError as e:
+            self.error = str(e)
+        finally:
+            tmp.unlink(missing_ok=True)
+            self.written.set()
+            self.done.set()
+            with _lock:
+                if _conversions.get(self.key) is self and (self.error or self.out.exists()):
+                    del _conversions[self.key]
+            _prune()
+
+    def stop(self) -> None:  # called with _lock held
+        self.stopped = True
+        if self.proc and self.proc.poll() is None:
+            self.proc.kill()
+
+
+_codecs: dict[str, str] = {}
+_conversions: dict[str, _Conversion] = {}
+
+
+def converted(path: Path) -> Path | None:
+    out = preview_dir() / f"c_{_key(path)}.mp4"
+    if not out.exists():
+        return None
+    os.utime(out)
+    return out
+
+
+def convert(path: Path, ffmpeg: str, alone: bool = True) -> _Conversion:
+    """Start (or join) the conversion. alone: the viewer has moved to this video, stop the other ones."""
+    k = _key(path)
+    with _lock:
+        if alone:
+            _stop_others(k)
+        if k not in _conversions:
+            _conversions[k] = _Conversion(path, ffmpeg)
+        return _conversions[k]
+
+
+def _stop_others(k: str = "") -> None:
+    for x in [x for x in _conversions if x != k]:
+        _conversions.pop(x).stop()
+
+
+def stop_conversions() -> None:
+    with _lock:
+        _stop_others()
+
+
+def live_url(conv: _Conversion) -> str:
+    _Handler.live[conv.key] = conv
+    return f"{_base()}/live/{conv.key}"
+
+
 def preview_url(path: Path) -> str:
     """http://127.0.0.1:<port>/<random token>/<id>.mp4 - the token keeps other local pages out."""
+    return f"{_base()}/{path.name}"
+
+
+def _base() -> str:
     global _server
     with _lock:
         if _server is None:
             _Handler.token = secrets.token_hex(12)
             _server = _Server(("127.0.0.1", 0), _Handler)
             threading.Thread(target=_server.serve_forever, daemon=True).start()
-    return f"http://127.0.0.1:{_server.server_address[1]}/{_Handler.token}/{path.name}"
+    return f"http://127.0.0.1:{_server.server_address[1]}/{_Handler.token}"
 
 
 # ------------------------------------------------------------------ comments

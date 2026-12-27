@@ -153,6 +153,41 @@ class Api:
         from core import projects
         return projects.missing(paths)
 
+    # ---- built-in player
+    def play(self, item: dict, index: int = 0, mode: str = "raw") -> dict:
+        """Address of a downloaded file. mode:
+        raw      the file itself
+        auto     a converted copy when it is H.265 (watchable while it is being made: live)
+        copy     the same, whatever the format
+        wait     the finished copy
+        prepare  like auto, for the next video: leaves the current conversion running"""
+        from core import projects
+        from viral import media
+        t = next(iter(projects._targets(self._mgr, [item])), None)
+        files = t["files"] if t else []
+        f = Path(files[int(index)]) if 0 <= int(index) < len(files) else None
+        if not f or not f.is_file():
+            return {"ok": False, "gone": True, "error": "File không còn ở chỗ cũ."}
+        ff = find_ffmpeg(self._mgr.settings.get("ffmpeg_path", ""))
+        if mode == "raw" or not (mode in ("copy", "wait") or (ff and media.video_codec(f, ff) == "hevc")):
+            return {"ok": True, "src": media.local_url(f), "copy": False}
+        if not ff:
+            return {"ok": False, "error": "Video dạng H.265, cần ffmpeg để xem trong app."}
+        done = media.converted(f)
+        if not done:
+            conv = media.convert(f, ff, alone=mode != "prepare")
+            if mode != "wait":
+                return {"ok": True, "src": media.live_url(conv), "copy": True, "live": True}
+            conv.done.wait(600)
+            done = media.converted(f)
+            if not done:
+                return {"ok": False, "error": f"Không chuyển đổi được video: {conv.error}"}
+        return {"ok": True, "src": media.preview_url(done), "copy": True}
+
+    def play_stop(self) -> None:
+        from viral import media
+        media.stop_conversions()
+
     # ---- files
     def open_file(self, path: str) -> bool:
         if not path or not Path(path).exists():

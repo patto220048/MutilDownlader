@@ -181,7 +181,7 @@ const watchThumbs = el => $$("img[data-k]", el).forEach(i => seen.observe(i));
 function thumbHtml(thumb, label, file, key) {
   const src = key ? `data-k="${esc(key)}" data-url="${esc(thumb)}"` : `src="${esc(thumb)}"`;
   const img = thumb || key ? `<img referrerpolicy="no-referrer" ${src} onload="this.classList.toggle('wide',this.naturalWidth>this.naturalHeight)" onerror="this.remove()">` : "";
-  return `<div class="thumb"${file ? ` data-a="open" title="Bấm để mở video"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">▶</i>` : ""}</div>`;
+  return `<div class="thumb"${file ? ` data-a="view" title="Bấm để xem ngay trong app"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">▶</i>` : ""}</div>`;
 }
 const jobState = j => (STATUS[j.status] || j.status) + (j.status === "running" && j.total ? ` ${Math.round(j.pct)}%` : "");
 
@@ -194,7 +194,7 @@ function jobHtml(j) {
   if (["paused", "failed", "cancelled"].includes(j.status)) acts.push(`<button class="ic" data-a="resume" title="${j.status === "paused" ? "Tiếp tục" : "Thử lại"}">↻</button>`);
   const gone = isGone(j);
   if (finished && gone) acts.push(`<button class="ic" data-a="again" title="Tải lại">↻</button>`);
-  else if (file) acts.push(`<button class="ic" data-a="open" title="Mở file">▶</button>`, `<button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>`);
+  else if (file) acts.push(`<button class="ic" data-a="open" title="Mở bằng trình phát của máy">▶</button>`, `<button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>`);
   if (!ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="remove" title="Xoá khỏi danh sách (không xoá file)">🗑</button>`);
   return `${pick(["dl", String(j.id)])}${thumbHtml(j.thumb, label, gone ? "" : file, finished && j.media_id ? j.platform + "/" + j.media_id : "")}
   <div class="meta">
@@ -283,7 +283,8 @@ $("#dlQ").addEventListener("input", () => { D.q = $("#dlQ").value; layoutJobs();
 $("#jobs").addEventListener("click", e => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const id = +b.closest(".job").id.slice(4); const j = S.jobs.get(id); const a = b.dataset.a;
-  if (a === "open") openFile(j.files[0]);
+  if (a === "view") GROUP[j.status] === "done" ? openView("dl", String(id)) : openFile(j.files[0]);
+  else if (a === "open") openFile(j.files[0]);
   else if (a === "again") call("redownload_many", [{ id }]).then(n => { toast(n ? "Đã thêm vào hàng đợi" : "Video này đang có trong hàng đợi"); kick(); });
   else if (a === "reveal") call("reveal", j.files[0]);
   else call(a, id).then(kick);
@@ -434,6 +435,112 @@ $("#selDel").onclick = e => {
   bulk(b, "Đang xoá…", async items => { await call("remove_many", items); clearSel(); });
 };
 
+// ---------- built-in player ----------
+const P = { list: [], at: 0, k: "", req: 0, noHevc: false };
+/** Every file of the cards on screen, in their order (an album gives one step per picture). */
+function viewList(k) {
+  return cards(k).flatMap(el => {
+    const x = k === "dl" ? S.jobs.get(+el.id.slice(4)) : el._h;
+    if (!x || isGone(x) || (k === "dl" && GROUP[x.status] !== "done")) return [];
+    const item = k === "dl" ? { id: x.id } : { p: x.platform, m: x.media_id };
+    return (x.files || []).map((f, i) => ({ item, x, i, f, key: keyOf(el), n: x.files.length }));
+  });
+}
+function openView(k, key) {
+  P.k = k; P.list = viewList(k); P.at = P.list.findIndex(v => v.key === key);
+  if (P.at < 0) return;
+  $("#pModal").hidden = false; showView();
+}
+/** Lets go of the file, so that it can be moved or deleted. */
+function dropMedia() { const m = $("#pStage video, #pStage audio"); if (m) { m.pause(); m.removeAttribute("src"); m.load(); } }
+function closeView() {
+  P.req++; dropMedia(); if (P.noHevc) call("play_stop"); $("#pStage").innerHTML = ""; $("#pModal").hidden = true;
+  const v = P.list[P.at]; if (v) cards(P.k).find(el => keyOf(el) === v.key)?.scrollIntoView({ block: "nearest" });
+}
+function drawPick() {
+  const on = Sel[P.k].has(P.list[P.at].key);
+  $("#pPick").textContent = on ? "✓ Đã chọn" : "Chọn video này"; $("#pPick").classList.toggle("on", on);
+}
+async function showView(mode) {
+  const v = P.list[P.at], req = ++P.req, stage = $("#pStage");
+  dropMedia();
+  $("#pPos").textContent = `${P.at + 1} / ${P.list.length}`;
+  $("#pTitle").textContent = cleanTitle(v.x.title) || v.x.url; $("#pTitle").title = v.x.title || "";
+  $("#pTags").innerHTML = `<span class="tag ${esc(v.x.platform)}">${esc(S.labels[v.x.platform] || v.x.platform)}</span> ${projTag(v.x)}${v.n > 1 ? ` <span class="tag">${v.i + 1}/${v.n}</span>` : ""}`;
+  $("#pPrev").disabled = P.at === 0; $("#pNext").disabled = P.at === P.list.length - 1;
+  drawPick();
+  mode = mode || (P.noHevc ? "auto" : "raw");
+  stage.innerHTML = `<div class="pmsg">Đang mở…</div>`;
+  let r; try { r = await call("play", v.item, v.i, mode); } catch (e) { r = { error: String(e) }; }
+  if (req !== P.req) return;  // moved on meanwhile
+  const fail = msg => { stage.innerHTML = `<div class="pmsg">${esc(msg)}<br><span class="muted">Bấm “Mở bằng trình phát khác” để xem.</span></div>`; };
+  if (!r.ok) { if (r.gone) checkGone(); return fail(r.error || "Không mở được video."); }
+  if (/\.(jpe?g|png|webp)$/i.test(v.f)) { stage.innerHTML = `<img src="${esc(r.src)}">`; return; }
+  const audio = /\.(mp3|m4a|aac|opus|ogg)$/i.test(v.f), m = document.createElement(audio ? "audio" : "video");
+  setMedia(m); m.loop = !r.live;
+  // H.265 shows as an error or as sound without a picture: play a converted copy instead
+  const bad = () => {
+    if (req !== P.req) return;
+    if (r.copy || audio) return fail("App không phát được video này.");
+    P.noHevc = true; showView("copy");
+  };
+  m.onerror = bad;
+  m.onloadedmetadata = () => {
+    if (!audio && !m.videoWidth) return bad();
+    r.live ? swapWhenDone(m, v, req) : (shortNote(r, m), nextReady(req));
+  };
+  stage.replaceChildren(...(audio ? [Object.assign(document.createElement("div"), { className: "pmsg", textContent: "🎵" }), m] : [m]));
+  m.src = r.src; m.play().catch(() => {});
+}
+let volTimer;
+function setMedia(m) {
+  m.controls = true; m.loop = true; m.playsInline = true;
+  m.volume = Math.min(1, Math.max(0, +(S.settings.view_volume ?? 1))); m.muted = !!S.settings.view_muted;
+  m.onvolumechange = () => {
+    S.settings.view_volume = m.volume; S.settings.view_muted = m.muted; clearTimeout(volTimer);
+    volTimer = setTimeout(() => call("save_settings", { view_volume: m.volume, view_muted: m.muted }), 600);
+  };
+}
+function shortNote(r, m) { if (r.copy && m.duration > 299) toast("Bản xem trong app chỉ có 5 phút đầu. Mở bằng trình phát khác để xem hết.", 4000); }
+/** The video plays while it is being converted; once complete, carry on in the finished copy (seeking, looping). */
+async function swapWhenDone(m, v, req) {
+  const r = await call("play", v.item, v.i, "wait");
+  if (req !== P.req || !r.ok) return;
+  const full = document.createElement("video"); setMedia(full); full.preload = "auto";
+  full.onloadedmetadata = () => { full.currentTime = m.ended ? 0 : m.currentTime; };
+  full.onseeked = () => {
+    full.onseeked = null; if (req !== P.req) return full.removeAttribute("src");
+    const go = !m.paused || m.ended;
+    m.replaceWith(full); m.pause(); m.removeAttribute("src"); m.load();
+    if (go) full.play().catch(() => {});
+    shortNote(r, full); nextReady(req);
+  };
+  full.src = r.src;
+}
+/** Converts the following video ahead of time, so that → does not have to wait. */
+function nextReady(req) {
+  const v = P.list[P.at + 1];
+  if (v && P.noHevc && req === P.req) call("play", v.item, v.i, "prepare").catch(() => {});
+}
+function stepView(d) { const n = P.at + d; if (n >= 0 && n < P.list.length) { P.at = n; showView(); } }
+function pickView() {
+  const s = Sel[P.k], key = P.list[P.at].key; s.has(key) ? s.delete(key) : s.add(key);
+  Sel.last = key; drawSel(); drawPick();
+}
+$("#pClose").onclick = closeView; $("#pPrev").onclick = () => stepView(-1); $("#pNext").onclick = () => stepView(1); $("#pPick").onclick = pickView;
+$("#pOpen").onclick = () => { $("#pStage video, #pStage audio")?.pause(); openFile(P.list[P.at].f); };
+$("#pReveal").onclick = () => call("reveal", P.list[P.at].f);
+$("#pStage").onclick = e => { if (e.target.id === "pStage") closeView(); };
+document.addEventListener("keydown", e => {  // before the player's own keys, which would seek or press a focused button
+  if ($("#pModal").hidden || e.ctrlKey || e.altKey || e.metaKey) return;
+  const m = $("#pStage video, #pStage audio"), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const seek = d => m && (m.currentTime = Math.max(0, Math.min((m.duration || 0) - .1, m.currentTime + d)));
+  const act = { Escape: closeView, ArrowLeft: () => (e.shiftKey ? seek(-5) : stepView(-1)), ArrowRight: () => (e.shiftKey ? seek(5) : stepView(1)),
+    " ": () => m && (m.paused ? m.play() : m.pause()), s: () => !e.repeat && pickView(), m: () => m && (m.muted = !m.muted) }[k];
+  if (!act) return;
+  e.preventDefault(); e.stopImmediatePropagation(); act();
+}, true);
+
 // ---------- history ----------
 const H = { rows: [], plat: "", gone: false };
 let histTimer;
@@ -453,7 +560,7 @@ function histCard(h) {
       <div class="sub"><span class="tag ${esc(h.platform)}">${esc(label)}</span>
       <span title="${esc(at.toLocaleString("vi-VN"))}">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>${gone ? `<span class="st lost" title="File không còn ở chỗ cũ: ${esc(h.files[0])}">Mất file</span>` : ""}${projTag(h)}<span class="note url">${esc(h.url)}</span></div></div>
     <div class="acts">
-      ${file ? `<button class="ic" data-a="open" title="Mở file">▶</button><button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>` : ""}
+      ${file ? `<button class="ic" data-a="open" title="Mở bằng trình phát của máy">▶</button><button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>` : ""}
       <button class="ic" data-a="again" title="Tải lại">↻</button>
       <button class="ic" data-a="del" title="Xoá khỏi lịch sử (không xoá file)">🗑</button>
     </div>`;
@@ -479,6 +586,7 @@ $("#histPlat").addEventListener("click", e => { const b = e.target.closest("butt
 $("#hist").addEventListener("click", e => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const h = b.closest(".job")._h, a = b.dataset.a;
+  if (a === "view") openView("hist", h.platform + "/" + h.media_id);
   if (a === "open") openFile(h.files[0]);
   if (a === "reveal") call("reveal", h.files[0]);
   if (a === "again") call("redownload_many", [{ p: h.platform, m: h.media_id }]).then(() => { toast("Đã thêm vào hàng đợi"); kick(); });

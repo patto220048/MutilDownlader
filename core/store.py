@@ -52,6 +52,8 @@ DEFAULT_SETTINGS = {
     "dl_size": "m",  # s | m | l
     "hist_view": "grid",  # history page, same choices
     "hist_size": "m",
+    "view_volume": 1.0,
+    "view_muted": False,
     "dl_project": "",  # project that new links go to
     # viral hunting (GĐ 7)
     "viral_auto": False,          # collect every viral_interval_min while the app is open

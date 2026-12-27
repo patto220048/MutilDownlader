@@ -125,6 +125,26 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .selbar { position: fixed; left: 226px; right: 24px; bottom: 16px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 8px 30px #0008; }
 .selbar .input { width: 150px; padding: 5px 9px; }
 .selecting main { padding-bottom: 130px; }
+.pview { position: fixed; inset: 0; z-index: 60; background: #0b0d11f7; color: #e7eaf0; display: flex; flex-direction: column; padding: 12px 16px; gap: 10px; }
+.phead, .pfoot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.phead { flex-wrap: nowrap; }
+.phead #pPos { flex: none; }
+.phead #pTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.phead #pTags { flex: none; display: flex; gap: 6px; }
+.pview .ic, .pview .btn.ghost { border-color: #ffffff30; color: #e7eaf0; }
+.pview .ic:hover, .pview .btn.ghost:hover { background: #ffffff20; }
+.pview .tag { color: #e7eaf0; background: #ffffff20; }
+.pview .muted { color: #a5adbb; }
+.pbody { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; }
+#pStage { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+#pStage video, #pStage img { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 10px; background: #000; outline: none; }
+#pStage video { height: 100%; }
+#pStage audio { width: min(460px, 100%); }
+.pmsg { text-align: center; line-height: 1.7; }
+.parrow { flex: none; width: 46px; height: 90px; border: 0; border-radius: 12px; background: #ffffff14; color: #e7eaf0; font-size: 34px; cursor: pointer; }
+.parrow:hover { background: #ffffff2b; }
+.parrow:disabled { opacity: .25; cursor: default; }
+#pPick.on { background: var(--ok); color: #04140c; }
 .dayh { display: flex; align-items: baseline; gap: 8px; margin: 8px 2px 0; }
 .dayh:first-child { margin-top: 0; }
 .dayh b { font-size: 15px; }
