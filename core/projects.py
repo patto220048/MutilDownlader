@@ -114,7 +114,26 @@ def _apply(mgr, t: dict, moved: dict[str, str], project: str | None) -> None:
 
 def names(mgr) -> list[str]:
     s = {h["project"] for h in mgr.store.history_projects()} | {j.project for j in list(mgr._jobs.values())}
+    base = Path(mgr.settings["out_dir"]).expanduser()
+    known = {x.casefold() for x in s}
+    s |= {x for x in mgr.settings.get("project_names") or [] if x.casefold() not in known and (base / x).is_dir()}
     return sorted((x for x in s if x), key=str.casefold)
+
+
+def create(mgr, name: str) -> dict:
+    """Make the (empty) folder of a project, so that it can be picked before anything is in it."""
+    name = clean_name(name, names(mgr))
+    if not name:
+        return {"error": "Hãy nhập tên thư mục."}
+    p = folder(mgr.settings, "", name)
+    new = not p.is_dir()
+    try:
+        p.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return {"error": f"Không tạo được thư mục: {e.strerror or e}"}
+    made = [x for x in mgr.settings.get("project_names") or [] if x.casefold() != name.casefold()]
+    mgr.apply_settings(mgr.store.save_settings({"project_names": made + [name]}))
+    return {"name": name, "path": str(p), "new": new}
 
 
 def assign(mgr, items: list[dict], project: str) -> dict:

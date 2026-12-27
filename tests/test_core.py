@@ -1050,3 +1050,77 @@ def test_conversion_streams_while_running_and_can_be_stopped(tmp_path, monkeypat
     assert c.done.wait(10) and c.error and not media.converted(other)
     media._prune()
     assert [p.suffix for p in d.iterdir()] == [".mp4"]
+
+
+# ---------------------------------------------------------------- CapCut
+def test_capcut_reads_ffmpeg_info():
+    from core.capcut import parse_info
+    r = parse_info("""  Duration: 00:01:20.76, start: 0.000000, bitrate: 2 kb/s
+  Stream #0:0[0x1](und): Video: hevc (Main) (hvc1 / 0x31637668), yuv420p(tv), 1920x1080 [SAR 1:1 DAR 16:9], 2 kb/s, 59.94 fps, 60 tbr
+      displaymatrix: rotation of -90.00 degrees
+  Stream #0:1: Audio: aac (LC)""")
+    assert r == {"us": 80_760_000, "w": 1080, "h": 1920, "fps": 59.94, "audio": True}
+
+
+def test_capcut_project_is_added_next_to_the_others(tmp_path, monkeypatch):
+    from core import capcut
+    root = tmp_path / "drafts"
+    (root / "Rubik").mkdir(parents=True)
+    (root / "Rubik" / "draft_content.json").write_text("old")
+    (root / "root_meta_info.json").write_text("index")
+    fs = [tmp_path / n for n in ("a.mp4", "b.jpg", "c.mp3", "bad.mp4")]
+    for f in fs:
+        f.write_bytes(b"x")
+    info = {"a.mp4": (2_000_000, 1080, 1920), "b.jpg": (40_000, 800, 1200), "c.mp3": (9_000_000, 0, 0), "bad.mp4": (0, 0, 0)}
+    monkeypatch.setattr(capcut, "probe", lambda p, ff: dict(zip(("us", "w", "h"), info[p.name]), fps=30.0, audio=True))
+    r = capcut.create([str(f) for f in fs] + [str(tmp_path / "gone.mp4")], "Rubik", "no-such-ffmpeg", root)
+    assert (r["name"], r["clips"], r["skipped"]) == ("Rubik (2)", 3, 2)
+    assert (root / "Rubik" / "draft_content.json").read_text() == "old" and (root / "root_meta_info.json").read_text() == "index"
+    assert sorted(p.name for p in root.iterdir()) == ["Rubik", "Rubik (2)", "root_meta_info.json"]  # no temporary folder left
+    c = json.loads((root / "Rubik (2)" / "draft_content.json").read_text("utf-8"))
+    v, a = c["tracks"]
+    assert [s["target_timerange"] for s in v["segments"]] == [{"start": 0, "duration": 2_000_000}, {"start": 2_000_000, "duration": 5_000_000}]
+    assert a["type"] == "audio" and c["duration"] == 9_000_000 and c["canvas_config"]["ratio"] == "9:16"
+    ids = {m["id"] for ms in c["materials"].values() for m in ms}
+    assert all({s["material_id"], *s["extra_material_refs"]} <= ids for t in c["tracks"] for s in t["segments"])
+    m = json.loads((root / "Rubik (2)" / "draft_meta_info.json").read_text("utf-8"))
+    assert m["draft_name"] == "Rubik (2)" and [x["file_Path"] for x in m["draft_materials"][0]["value"]] == [f.as_posix() for f in fs[:3]]
+    assert "error" in capcut.create([str(tmp_path / "gone.mp4")], "x", "ff", root)
+
+
+def test_capcut_folder_setting(tmp_path, monkeypatch):
+    from core import capcut
+    monkeypatch.setattr(capcut, "_home", lambda: tmp_path / "CapCut")
+    assert capcut.drafts_dir() is None
+    std = tmp_path / "CapCut/User Data/Projects/com.lveditor.draft"
+    std.mkdir(parents=True)
+    assert capcut.drafts_dir() == std
+    own = tmp_path / "Của tôi"
+    own.mkdir()
+    cfg = tmp_path / "CapCut/User Data/Config"
+    cfg.mkdir()
+    (cfg / "globalSetting").write_text("[General]\ncurrentCustomDraftPath=" + str(own).replace("\\", "\\\\") + "\n", encoding="utf-8")
+    assert capcut.drafts_dir() == own
+
+
+def test_to_capcut_moves_first_then_links(pmgr, monkeypatch):
+    import ui_host
+    from core import capcut, projects
+    api = ui_host.Api.__new__(ui_host.Api)
+    api._mgr = pmgr
+    asked = {}
+    monkeypatch.setattr(capcut, "drafts_dir", lambda: Path("x"))
+    monkeypatch.setattr(capcut, "is_running", lambda: True)
+    monkeypatch.setattr(capcut, "launch", lambda: pytest.fail("already open"))
+    monkeypatch.setattr(capcut, "create", lambda files, name, ff: asked.update(files=files, name=name) or {"name": name, "clips": 2, "skipped": 0})
+    r = api.to_capcut([{"p": "tiktok", "m": "2"}, {"p": "tiktok", "m": "1"}], "Tập 1")
+    assert r["running"] and not r["opened"] and asked["name"] == "Tập 1"
+    assert [Path(f).name for f in asked["files"]] == ["v2.mp4", "v1.mp4"]
+    assert all(Path(f).is_file() and Path(f).parent.name == "Tập 1" for f in asked["files"])
+    api.to_capcut([{"p": "tiktok", "m": "1"}])
+    assert asked["name"] == "Tập 1"  # no name typed: the project the video is already in
+    r = projects.create(pmgr, "Trống")
+    assert r["new"] and Path(r["path"]).is_dir() and set(projects.names(pmgr)) == {"Tập 1", "Trống"}
+    assert not projects.create(pmgr, "trống")["new"] and "error" in projects.create(pmgr, " ")
+    Path(r["path"]).rmdir()
+    assert projects.names(pmgr) == ["Tập 1"]

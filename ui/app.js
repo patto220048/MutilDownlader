@@ -412,6 +412,21 @@ $("#selMove").onclick = e => {
     if (!r.busy && !r.locked) clearSel();
   });
 };
+$("#btnMkProj").onclick = async () => {
+  const name = $("#dlProject").value.trim();
+  if (!name) { $("#dlProject").focus(); return toast("Nhập tên ở ô Dự án rồi bấm lại.", 3500); }
+  const r = await call("create_project", name); if (r.error) return toast(r.error, 5000);
+  $("#dlProject").value = r.name; S.settings = (await call("save_settings", { dl_project: r.name })).settings;
+  await loadProjects(); toast(r.new ? `Đã tạo thư mục “${r.name}”. Video tải tiếp theo sẽ vào đây.` : `Thư mục “${r.name}” đã có sẵn. Video tải tiếp theo sẽ vào đây.`, 4000);
+};
+$("#selCap").onclick = e => bulk(e.target, "Đang tạo…", async items => {
+  const r = await call("to_capcut", items, $("#selProj").value.trim()); if (r.error) throw r.error;
+  const bits = [`Đã tạo dự án CapCut “${r.name}” với ${r.clips} clip`];
+  if (r.skipped) bits.push(`bỏ qua ${r.skipped} file bị mất hoặc không đọc được`);
+  if (r.not_moved) bits.push(`${r.not_moved} video chưa chuyển được thư mục`);
+  bits.push(r.running ? "về màn hình chính của CapCut để thấy dự án" : r.opened ? "đang mở CapCut" : "mở CapCut để thấy dự án");
+  toast(bits.join(" · "), 8000); clearSel();
+});
 $("#selCopy").onclick = async e => {
   const btn = e.target;
   const dest = S.native ? await call("pick_folder", S.settings.out_dir) : prompt("Chép vào thư mục nào? Nhập đường dẫn đầy đủ:", S.settings.out_dir);

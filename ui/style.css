@@ -120,6 +120,7 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .proj { flex: 1 1 90px; min-width: 0; max-width: 260px; }
 .input-card #btnPaste { margin-left: auto; }
 .proj .input { width: 100%; }
+#btnMkProj { padding-left: 10px; padding-right: 10px; }
 .dlbar .psel { flex: 0 1 122px; min-width: 100px; width: auto; }
 .dlbar .input#dlQ, .dlbar .input#histQ { min-width: 120px; }
 .selbar { position: fixed; left: 226px; right: 24px; bottom: 16px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 8px 30px #0008; }

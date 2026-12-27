@@ -55,6 +55,7 @@ DEFAULT_SETTINGS = {
     "view_volume": 1.0,
     "view_muted": False,
     "dl_project": "",  # project that new links go to
+    "project_names": [],  # made by hand, may still be empty
     # viral hunting (GĐ 7)
     "viral_auto": False,          # collect every viral_interval_min while the app is open
     "viral_interval_min": 120,

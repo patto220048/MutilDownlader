@@ -134,6 +134,25 @@ class Api:
         from core import projects
         return projects.assign(self._mgr, items, project)
 
+    def create_project(self, name: str) -> dict:
+        from core import projects
+        return projects.create(self._mgr, name)
+
+    def to_capcut(self, items: list, project: str = "") -> dict:
+        """New CapCut project with these videos, in the order given. project: move them there first."""
+        from core import capcut, projects
+        if not capcut.drafts_dir():
+            return capcut.create([], "", "")
+        moved = projects.assign(self._mgr, items, project) if project.strip() else {}
+        ts = projects._targets(self._mgr, items)  # after the move: CapCut links to where the files are now
+        name = moved.get("project") or next((t["project"] for t in ts if t["project"]), "")
+        r = capcut.create([f for t in ts for f in t["files"]], name, find_ffmpeg(self._mgr.settings.get("ffmpeg_path", "")))
+        if "error" not in r:
+            r["running"] = capcut.is_running()
+            r["opened"] = not r["running"] and capcut.launch()
+        r["not_moved"] = moved.get("busy", 0) + moved.get("locked", 0)
+        return r
+
     def copy_files(self, items: list, dest: str) -> dict:
         from core import projects
         return projects.copy_to(self._mgr, items, dest)
