@@ -816,7 +816,9 @@ async function boot() {
   if (booted) return; booted = true;
   const d = await call("init");
   S.settings = d.settings; S.labels = d.platforms; S.native = d.native_window;
-  $("#ver").textContent = "v" + d.version;
+  const v = d.version;
+  $("#ver").textContent = `v${v.version}` + (v.build ? ` · bản ${v.build}\n${v.when}` : " · chạy từ code");
+  $("#ver").title = v.build ? `Build lúc ${v.when}, commit ${v.commit}${v.build.endsWith("+") ? " + thay đổi chưa commit" : ""}` : "";
   setQuality(d.settings.quality || "best");
   for (const k in LOOK) setLook(k, d.settings[k + "_view"], d.settings[k + "_size"]);
   fillSettings(d.settings); setFfmpeg(d.ffmpeg); tgStateText(); ytStateText(); $("#warnJs").hidden = d.js_runtime;

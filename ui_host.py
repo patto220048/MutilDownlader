@@ -21,7 +21,6 @@ from core.store import resource_dir
 from engines.base import PLATFORM_LABEL, extract_urls, find_ffmpeg, find_js_runtime
 
 UI_DIR = resource_dir() / "ui"
-APP_VERSION = "1.0.0"
 
 
 def _read_clipboard() -> str:
@@ -59,12 +58,13 @@ class Api:
 
     # ---- startup / state
     def init(self) -> dict:
+        from core import version
         s = self._mgr.store.settings()
         return {
             "settings": s,
             "snapshot": self._mgr.snapshot(),
             "platforms": PLATFORM_LABEL,
-            "version": APP_VERSION,
+            "version": version.info(),
             "ffmpeg": bool(find_ffmpeg(s.get("ffmpeg_path", ""))),
             "js_runtime": bool(find_js_runtime()),
             "native_window": self._window is not None,

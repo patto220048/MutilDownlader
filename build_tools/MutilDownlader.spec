@@ -1,14 +1,23 @@
 # PyInstaller spec - build with:  build.bat   (or: pyinstaller build_tools\MutilDownlader.spec)
 # --onedir on purpose: starts faster than --onefile (nothing to unpack on every launch).
+import json
+import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
+sys.path.insert(0, str(ROOT))
+from core.version import make  # noqa: E402
+
+BUILD_INFO = Path(workpath) / "build_info.json"  # build number + time, shown under the app name
+BUILD_INFO.parent.mkdir(parents=True, exist_ok=True)
+BUILD_INFO.write_text(json.dumps(make(ROOT)), encoding="utf-8")
 
 a = Analysis(
     [str(ROOT / "main.py")],
     pathex=[str(ROOT)],
     datas=[
         (str(ROOT / "ui"), "ui"),
+        (str(BUILD_INFO), "."),
         (str(ROOT / "vendor" / "dtk_signing" / "LICENSE"), "vendor/dtk_signing"),
         (str(ROOT / "vendor" / "dtk_signing" / "NOTICE"), "vendor/dtk_signing"),
     ],

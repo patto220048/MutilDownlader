@@ -15,7 +15,7 @@ code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
 
 .side { width: 210px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 12px; }
 .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px 18px; }
-.brand small { display: block; color: var(--muted); font-size: 11px; }
+.brand small { display: block; white-space: pre-line; line-height: 1.4; color: var(--muted); font-size: 11px; }
 .logo { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; color: #fff;
   background: linear-gradient(135deg, var(--accent2), var(--accent)); }
 nav { display: flex; flex-direction: column; gap: 4px; }
