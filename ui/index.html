@@ -4,19 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MutilDownlader</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c.6 3.200 4.900 5.300 4.900 10.200A4.900 4.900 0 0 1 12 18.200M12 21a7 7 0 0 1-7-7c0-2.700 1.500-4.500 2.700-5.800.3 1.500 1 2.300 1.900 2.700C9.300 8 10.200 4.800 12 3c4 2.500 7 6 7 11a7 7 0 0 1-7 7Z" /></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15l3.500-4 3 2.500L20 7"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="5" width="5" height="5" rx="1"/><rect x="4" y="14" width="5" height="5" rx="1"/><path d="M13 7.500h7M13 16.500h7"/></symbol>
+<symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500Z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4.500V9H15"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.500 7.500a2 2 0 0 1 2-2h3.700l2.300 2.500h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 11v5M13.800 11v5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.500 19.500l1-4.200L16 4.800a1.800 1.800 0 0 1 2.600 0l.6.6a1.800 1.800 0 0 1 0 2.600L8.700 18.500ZM14 7l3 3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.500 9.700H8M3.500 14.300H8M16 9.700h4.500M16 14.300h4.500"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.500S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 19.500 12 19.500Z"/></symbol>
+<symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 6.500a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6.500L7 20v-3.500H6a2 2 0 0 1-2-2Z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M13 5l7 6.500-7 6.500v-4c-4.500 0-7 1.300-9 4 .5-5 3.500-8 9-8.500Z"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M6.500 4.500h11V20L12 15.700 6.500 20Z"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9.500 17.500V6l9-2v11.500"/><circle cx="7" cy="17.500" r="2.500"/><circle cx="16" cy="15.500" r="2.500"/></symbol>
+<symbol id="i-hash" viewBox="0 0 24 24"><path d="M9.500 4l-2 16M16.500 4l-2 16M4.500 9h16M3.500 15h16"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path d="M7.500 4.500h9V10a4.500 4.500 0 0 1-9 0ZM7.500 6H4.500c0 3 1.200 4.500 3.300 4.800M16.500 6h3c0 3-1.200 4.500-3.300 4.800M12 14.500v3M8.500 20h7M10 17.500h4"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17c0-2.500-3-3.500-3-7.300a6 6 0 0 1 12 0c0 3.800-3 4.800-3 7.300ZM10 20.500h4"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r="1" fill="currentColor"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M4 17l5.500-6 4 3.500L20 7M14.500 7H20v5.500"/></symbol>
+<symbol id="i-fall" viewBox="0 0 24 24"><path d="M4 7l5.500 6 4-3.500L20 17M14.500 17H20v-5.500"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 4l1.800 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800ZM18.500 15.500v5M16 18h5"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.500 5.200 5.700.8-4.100 4 1 5.600L12 16.900l-5.100 2.700 1-5.600-4.100-4 5.700-.8Z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></symbol>
+</defs></svg>
 <aside class="side">
-  <div class="brand"><span class="logo">↓</span><div><b>MutilDownlader</b><small id="ver"></small></div></div>
+  <div class="brand"><img class="logo" src="logo.svg" alt=""><div><b>MutilDownlader</b><small id="ver"></small></div></div>
   <nav>
-    <button class="nav active" data-tab="dl"><span>⤓</span>Tải xuống <em id="badge" hidden></em></button>
-    <button class="nav" data-tab="viral"><span>★</span>Săn viral</button>
-    <button class="nav" data-tab="my"><span>📈</span>Kênh tôi</button>
-    <button class="nav" data-tab="hist"><span>☰</span>Lịch sử</button>
-    <button class="nav" data-tab="set"><span>⚙</span>Cài đặt</button>
+    <button class="nav active" data-tab="dl" title="Tải xuống"><svg class="i"><use href="#i-down"/></svg><span>Tải xuống</span> <em id="badge" hidden></em></button>
+    <button class="nav" data-tab="viral" title="Săn viral"><svg class="i"><use href="#i-flame"/></svg><span>Săn viral</span></button>
+    <button class="nav" data-tab="my" title="Kênh tôi"><svg class="i"><use href="#i-chart"/></svg><span>Kênh tôi</span></button>
+    <button class="nav" data-tab="hist" title="Lịch sử"><svg class="i"><use href="#i-clock"/></svg><span>Lịch sử</span></button>
+    <button class="nav" data-tab="set" title="Cài đặt"><svg class="i"><use href="#i-sliders"/></svg><span>Cài đặt</span></button>
   </nav>
-  <div class="plats">Douyin · TikTok · YouTube · Instagram · Facebook · X · Bilibili…</div>
 </aside>
 
 <main>
@@ -29,10 +63,10 @@
           <button data-q="best">Tốt nhất</button><button data-q="1080">1080p</button><button data-q="720">720p</button><button data-q="mp3">MP3</button>
         </div>
         <label class="chk"><input type="checkbox" id="force"> Tải lại link đã tải</label>
-        <label class="proj" title="Video tải về sẽ nằm trong thư mục mang tên dự án. Để trống: lưu như bình thường."><input id="dlProject" class="input" list="projList" placeholder="🗂 Dự án (không có)" maxlength="60"></label>
-        <button class="btn ghost" id="btnMkProj" title="Tạo thư mục cho dự án đang nhập">＋</button>
-        <button class="btn ghost" id="btnPaste">Dán</button>
-        <button class="btn primary" id="btnAdd">Tải xuống</button>
+        <label class="proj" title="Video tải về sẽ nằm trong thư mục mang tên dự án. Để trống: lưu như bình thường."><input id="dlProject" class="input" list="projList" placeholder="Dự án…" maxlength="60"></label>
+        <button class="btn ghost" id="btnMkProj" title="Tạo thư mục cho dự án đang nhập"><svg class="i"><use href="#i-plus"/></svg></button>
+        <button class="btn ghost" id="btnPaste" title="Dán từ clipboard">Dán</button>
+        <button class="btn primary" id="btnAdd"><svg class="i"><use href="#i-down"/></svg>Tải xuống</button>
       </div>
       <div class="warn" id="warnJs" hidden>YouTube: chưa có JS runtime (deno, hoặc Node.js ≥ 22). Một số định dạng có thể thiếu hoặc bị lỗi 403. Cài <code>deno</code> hoặc nâng Node.js rồi mở lại app.</div>
       <div class="warn" id="warnFfmpeg" hidden>Chưa có ffmpeg: YouTube chỉ tải được bản ≤720p gộp sẵn, MP3 sẽ là M4A. Đặt <code>ffmpeg.exe</code> cạnh app hoặc chỉ đường dẫn trong Cài đặt.</div>
@@ -68,14 +102,12 @@
         <button data-v="all" class="on">Tất cả <em></em></button><button data-v="active">Đang tải <em></em></button><button data-v="done">Xong <em></em></button><button data-v="failed">Lỗi <em></em></button><button data-v="gone" title="File không còn ở chỗ cũ">Mất file <em></em></button>
       </div>
       <select id="dlUseF" class="input psel" title="Lọc theo tình trạng sử dụng"></select>
-      <select id="dlProjF" class="input psel" title="Lọc theo dự án"></select><button class="ic" id="dlRen" title="Đổi tên dự án này" hidden>✎</button>
+      <select id="dlProjF" class="input psel" title="Lọc theo dự án"></select><button class="ic" id="dlRen" title="Đổi tên dự án này" hidden><svg class="i"><use href="#i-pen"/></svg></button>
       <input id="dlQ" class="input" placeholder="Tìm theo tên video…">
-      <span class="grow"></span>
-      <button class="btn ghost sm" id="btnOpenDir">Mở thư mục</button>
     </div>
     <div class="toolbar dlacts">
       <div class="seg" id="dlView" aria-label="Kiểu hiển thị">
-        <button data-v="grid" title="Ảnh lớn, xếp ô">▦ Lưới</button><button data-v="list" title="Mỗi video một dòng, có ảnh">☰ Danh sách</button><button data-v="compact" title="Chỉ có tên, xem được nhiều nhất">≡ Gọn</button>
+        <button data-v="grid" title="Lưới: ảnh lớn, xếp ô" aria-label="Lưới"><svg class="i"><use href="#i-grid"/></svg></button><button data-v="list" title="Danh sách: mỗi video một dòng, có ảnh" aria-label="Danh sách"><svg class="i"><use href="#i-list"/></svg></button><button data-v="compact" title="Gọn: chỉ có tên, xem được nhiều nhất" aria-label="Gọn"><svg class="i"><use href="#i-rows"/></svg></button>
       </div>
       <div class="seg" id="dlSize" aria-label="Cỡ hiển thị">
         <button data-v="s" title="Cỡ nhỏ">Nhỏ</button><button data-v="m" title="Cỡ vừa">Vừa</button><button data-v="l" title="Cỡ lớn">Lớn</button>
@@ -84,6 +116,7 @@
       <button class="btn ghost sm" id="btnPauseAll">Tạm dừng hết</button>
       <button class="btn ghost sm" id="btnResumeAll">Tiếp tục / thử lại</button>
       <button class="btn ghost sm" id="btnClear">Xoá mục đã xong</button>
+      <button class="btn ghost sm" id="btnOpenDir"><svg class="i"><use href="#i-folder"/></svg>Mở thư mục</button>
     </div>
     <div id="jobs" class="list jl" data-view="grid" data-size="m"></div>
     <div id="empty" class="empty">Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.</div>
@@ -109,9 +142,9 @@
     </div>
 
     <div class="row vviews"><div class="seg" id="vView">
-      <button data-v="video" class="on">🔥 Video</button><button data-v="sound">🎵 Âm thanh sắp trend</button>
-      <button data-v="tag"># Hashtag sắp trend</button><button data-v="rank">🏆 Top theo ngách</button>
-      <button data-v="ideas">⭐ Ý tưởng</button><button data-v="acc">🎯 Độ chính xác</button></div></div>
+      <button data-v="video" class="on"><svg class="i"><use href="#i-flame"/></svg>Video</button><button data-v="sound" title="Âm thanh sắp trend"><svg class="i"><use href="#i-music"/></svg>Âm thanh</button>
+      <button data-v="tag" title="Hashtag sắp trend"><svg class="i"><use href="#i-hash"/></svg>Hashtag</button><button data-v="rank"><svg class="i"><use href="#i-cup"/></svg>Top theo ngách</button>
+      <button data-v="ideas"><svg class="i"><use href="#i-bulb"/></svg>Ý tưởng</button><button data-v="acc"><svg class="i"><use href="#i-target"/></svg>Độ chính xác</button></div></div>
 
     <div id="vpVideo">
     <div id="vHuntBox" class="card vhunt" hidden></div>
@@ -124,11 +157,11 @@
       <label>Đăng trong<select id="fDays" class="input">
         <option value="1">24 giờ</option><option value="3">3 ngày</option><option value="7" selected>7 ngày</option>
         <option value="30">30 ngày</option><option value="0">Mọi lúc</option></select></label>
-      <label>Xu hướng<select id="fTrend" class="input"><option value="">Tất cả</option><option value="up">🚀 Tăng tốc</option><option value="down">📉 Hạ nhiệt</option></select></label>
+      <label>Xu hướng<select id="fTrend" class="input"><option value="">Tất cả</option><option value="up">Tăng tốc</option><option value="down">Hạ nhiệt</option></select></label>
       <label>Điểm ≥<input id="fScore" class="input" type="number" min="0" max="100" step="5" value="0"></label>
       <label>View ≥<input id="fViews" class="input" type="number" min="0" step="10000" value="0"></label>
       <label>Sắp xếp<select id="fSort" class="input">
-        <option value="score">Viral Score</option><option value="momentum">🚀 Đang tăng tốc</option>
+        <option value="score">Viral Score</option><option value="momentum">Đang tăng tốc</option>
         <option value="velocity">View / giờ</option><option value="er">Tương tác (ER%)</option>
         <option value="views">Lượt xem</option><option value="new">Mới nhất</option></select></label>
       <label>Tìm<input id="fQ" class="input" placeholder="mô tả, @kênh"></label>
@@ -161,7 +194,7 @@
 
   <!-- ======================= KÊNH TÔI ======================= -->
   <section id="tab-my" class="tab">
-    <div class="card"><div class="row"><b class="grow">📈 Các kênh của tôi</b>
+    <div class="card"><div class="row"><b class="grow">Các kênh của tôi</b>
         <input class="input" id="myUrl" style="width:320px" placeholder="https://www.youtube.com/@tenkenh">
         <button class="btn primary sm" id="myAdd">+ Thêm kênh</button><button class="btn ghost sm" id="mySyncAll">Cập nhật tất cả</button></div>
       <div class="muted" style="margin-top:6px">Theo dõi bao nhiêu kênh cũng được (YouTube, dữ liệu công khai qua API key trong Cài đặt). Mỗi lượt thu thập tự động cập nhật mọi kênh, tốn ~2–4 đơn vị quota mỗi kênh. Bấm một kênh để xem chi tiết.</div>
@@ -174,27 +207,27 @@
     <div class="toolbar dlbar">
       <div class="seg" id="histPlat"></div>
       <select id="histUseF" class="input psel" title="Lọc theo tình trạng sử dụng"></select>
-      <select id="histProjF" class="input psel" title="Lọc theo dự án"></select><button class="ic" id="histRen" title="Đổi tên dự án này" hidden>✎</button>
+      <select id="histProjF" class="input psel" title="Lọc theo dự án"></select><button class="ic" id="histRen" title="Đổi tên dự án này" hidden><svg class="i"><use href="#i-pen"/></svg></button>
       <input id="histQ" class="input" placeholder="Tìm theo tên, link, mã…">
       <span class="grow"></span>
     </div>
     <div class="toolbar dlacts">
       <div class="seg" id="histView" aria-label="Kiểu hiển thị">
-        <button data-v="grid" title="Ảnh lớn, xếp ô">▦ Lưới</button><button data-v="list" title="Mỗi video một dòng, có ảnh">☰ Danh sách</button><button data-v="compact" title="Chỉ có tên, xem được nhiều nhất">≡ Gọn</button>
+        <button data-v="grid" title="Lưới: ảnh lớn, xếp ô" aria-label="Lưới"><svg class="i"><use href="#i-grid"/></svg></button><button data-v="list" title="Danh sách: mỗi video một dòng, có ảnh" aria-label="Danh sách"><svg class="i"><use href="#i-list"/></svg></button><button data-v="compact" title="Gọn: chỉ có tên, xem được nhiều nhất" aria-label="Gọn"><svg class="i"><use href="#i-rows"/></svg></button>
       </div>
       <div class="seg" id="histSize" aria-label="Cỡ hiển thị">
         <button data-v="s" title="Cỡ nhỏ">Nhỏ</button><button data-v="m" title="Cỡ vừa">Vừa</button><button data-v="l" title="Cỡ lớn">Lớn</button>
       </div>
       <span class="grow"></span>
       <span id="histCount" class="muted"></span>
-      <button class="btn ghost sm" id="histOpenDir">Mở thư mục</button>
+      <button class="btn ghost sm" id="histOpenDir"><svg class="i"><use href="#i-folder"/></svg>Mở thư mục</button>
     </div>
     <div id="hist" class="list jl" data-view="grid" data-size="m"></div>
     <div id="histEmpty" class="empty" hidden></div>
   </section>
 
   <div id="pModal" class="pview" hidden>
-    <div class="phead"><b id="pPos"></b><span id="pTitle"></span><span id="pTags"></span><button class="ic" id="pClose" title="Đóng (Esc)">✕</button></div>
+    <div class="phead"><b id="pPos"></b><span id="pTitle"></span><span id="pTags"></span><button class="ic" id="pClose" title="Đóng (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="pbody"><button class="parrow" id="pPrev" title="Video trước (←)">‹</button><div id="pStage"></div><button class="parrow" id="pNext" title="Video sau (→)">›</button></div>
     <div class="pfoot">
       <button class="btn primary sm" id="pPick"></button>
@@ -218,8 +251,8 @@
     <span class="grow"></span>
     <input id="selProj" class="input" list="projList" placeholder="Tên dự án…" maxlength="60">
     <button class="btn primary sm" id="selMove">Chuyển vào dự án</button>
-    <button class="btn ghost sm" id="selCap" title="Tạo dự án CapCut mới có sẵn các video này, theo thứ tự bạn đã chọn">🎬 Đưa vào CapCut</button>
-    <button class="btn ghost sm" id="selUse" title="Đánh dấu video bạn đã làm xong, để không làm trùng">✔ Đã dùng</button>
+    <button class="btn ghost sm" id="selCap" title="Tạo dự án CapCut mới có sẵn các video này, theo thứ tự bạn đã chọn">Đưa vào CapCut</button>
+    <button class="btn ghost sm" id="selUse" title="Đánh dấu video bạn đã làm xong, để không làm trùng">Đã dùng</button>
     <button class="btn ghost sm" id="selCopy">Chép ra thư mục…</button>
     <button class="btn ghost sm" id="selAgain">Tải lại</button>
     <button class="btn ghost sm" id="selDel"></button>
@@ -227,6 +260,7 @@
 
   <!-- ======================= CÀI ĐẶT ======================= -->
   <section id="tab-set" class="tab">
+    <nav id="setNav" class="setnav" aria-label="Mục cài đặt"></nav>
     <form id="settings" class="card form" onsubmit="return false">
       <h3>Lưu file</h3>
       <label>Thư mục lưu<div class="row"><input class="input grow" name="out_dir"><button class="btn ghost sm" type="button" id="pickDir">Chọn…</button></div></label>
@@ -271,7 +305,7 @@
 
       <div class="row" style="margin-top:14px">
         <span class="muted grow" id="envPath">Có thể dán token/key Telegram, YouTube, Claude vào file <code>.env</code> thay cho các ô bên dưới (để trống các ô đó).</span>
-        <button class="btn ghost sm" type="button" id="openEnv">📄 Mở file .env</button>
+        <button class="btn ghost sm" type="button" id="openEnv">Mở file .env</button>
       </div>
       <h3>Săn viral · Telegram <small class="muted">(tuỳ chọn)</small></h3>
       <p class="muted">Trên Telegram nhắn <b>@BotFather</b> → <code>/newbot</code> → nhận token. Mở bot vừa tạo, bấm <b>Start</b>, rồi dán token vào đây và bấm “Kết nối”.</p>
@@ -289,11 +323,11 @@
         <label>Đăng chưa quá (giờ)<input class="input sm" type="number" min="1" max="168" name="tg_max_age_h"></label>
         <label>Tối đa tin/lượt<input class="input sm" type="number" min="1" max="20" name="tg_max_per_run"></label>
       </div>
-      <label class="chk"><input type="checkbox" name="tg_accel_only"> Chỉ video đang 🚀 tăng tốc</label>
+      <label class="chk"><input type="checkbox" name="tg_accel_only"> Chỉ video đang tăng tốc</label>
       <label class="chk"><input type="checkbox" name="tg_followed_only"> Chỉ video thuộc ngách đang theo dõi</label>
       <label class="chk"><input type="checkbox" name="tg_niche_score"> So điểm trong từng ngách (ngách nhỏ như rubik cũng được báo)</label>
       <label class="chk"><input type="checkbox" name="tg_digest"> Bản tin sáng: gửi trong lượt thu thập đầu tiên sau 8:00 mỗi ngày</label>
-      <label class="chk"><input type="checkbox" name="tg_my_digest"> Kèm bản tin cho từng kênh ở tab 📈 Kênh tôi: video 3 ngày qua vượt / kém mức thường, 5 nguyên liệu hợp kênh mới</label>
+      <label class="chk"><input type="checkbox" name="tg_my_digest"> Kèm bản tin cho từng kênh ở tab Kênh tôi: video 3 ngày qua vượt / kém mức thường, 5 nguyên liệu hợp kênh mới</label>
 
       <h3>Săn viral · YouTube Shorts <small class="muted">(tuỳ chọn, miễn phí)</small></h3>
       <p class="muted">Google Cloud Console → bật <b>YouTube Data API v3</b> → Credentials → <b>API key</b>. Miễn phí 10.000 đơn vị/ngày: mỗi lượt thu thập lấy bảng thịnh hành (1 đơn vị), cứ vài giờ tìm theo từ khoá (100 đơn vị/từ).</p>
@@ -313,7 +347,7 @@
       <p class="muted" id="rgNote">TikTok luôn trả video theo địa chỉ IP của máy (đang là Việt Nam), nên phần “nước khác” chỉ áp dụng cho YouTube. Mỗi nước được chấm điểm riêng và không gửi cảnh báo Telegram.</p>
 
       <h3>Săn viral · Phân tích AI <small class="muted">(tuỳ chọn, tính phí theo lượt)</small></h3>
-      <p class="muted">Nút “🤖 Phân tích AI” trong popup video gửi cho Claude khoảng 6 khung hình, phụ đề của video (nếu có) và số liệu — không gửi gì khác của máy. Lấy key ở <b>console.anthropic.com</b> → API Keys. Để trống thì app dùng biến môi trường <code>ANTHROPIC_API_KEY</code> hoặc đăng nhập <code>ant auth login</code> nếu có.</p>
+      <p class="muted">Nút “Phân tích AI” trong popup video gửi cho Claude khoảng 6 khung hình, phụ đề của video (nếu có) và số liệu — không gửi gì khác của máy. Lấy key ở <b>console.anthropic.com</b> → API Keys. Để trống thì app dùng biến môi trường <code>ANTHROPIC_API_KEY</code> hoặc đăng nhập <code>ant auth login</code> nếu có.</p>
       <label>Claude API key<input class="input" type="password" name="ai_key" autocomplete="off"></label>
       <div class="row">
         <label>Model<select class="input" name="ai_model">
@@ -324,7 +358,7 @@
           <option value="low">Thấp</option><option value="medium">Vừa</option><option value="high">Cao</option></select></label>
         <label>Số khung hình<input class="input sm" type="number" min="1" max="12" name="ai_frames"></label>
       </div>
-      <h3>Kênh của tôi <small class="muted">(cho nút ✍️ Viết kịch bản)</small></h3>
+      <h3>Kênh của tôi <small class="muted">(cho nút Viết kịch bản)</small></h3>
       <p class="muted">Claude viết kịch bản theo đúng hồ sơ này: độ dài, kiểu tiêu đề, giọng kể, hashtag. Dán link kênh rồi bấm “Lấy từ kênh” (đọc dữ liệu công khai qua YouTube API, ~3 đơn vị quota), sau đó sửa thêm cho đúng ý.</p>
       <div class="row"><input class="input grow" name="my_channel_url" id="chUrl" placeholder="https://www.youtube.com/@tenkenh">
         <button class="btn ghost sm" type="button" id="chFetch">Lấy từ kênh</button></div>
@@ -340,7 +374,7 @@
       <h3>Công cụ</h3>
       <label>Đường dẫn ffmpeg.exe <small id="ffState"></small><input class="input" name="ffmpeg_path" placeholder="Để trống = tự tìm"></label>
       <div class="row"><span class="muted">yt-dlp: <b id="ytv">…</b></span><button class="btn ghost sm" type="button" id="btnUpd">Cập nhật yt-dlp</button><span id="updMsg" class="muted"></span></div>
-      <div class="row end"><span id="saved" class="muted"></span><button class="btn primary" id="btnSave">Lưu cài đặt</button></div>
+      <div class="row end savebar"><span id="saved" class="muted"></span><button class="btn primary" id="btnSave">Lưu cài đặt</button></div>
     </form>
   </section>
 </main>

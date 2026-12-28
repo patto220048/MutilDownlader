@@ -6,7 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
-APP_VERSION = "1.1.0"  # raised by hand for a big change; the build number goes up by itself
+APP_VERSION = "1.2.0"  # raised by hand for a big change; the build number goes up by itself
 
 
 def make(root: Path) -> dict:

@@ -860,7 +860,7 @@ def start(browser: bool = False, port: int = 0) -> int:
             _drop_stale_ui_cache(store_dir)
             window = webview.create_window(
                 "MutilDownlader", str(UI_DIR / "index.html"), js_api=api,
-                width=1040, height=720, min_size=(760, 520), background_color="#0f1115",
+                width=1040, height=720, min_size=(760, 520), background_color="#0d1017",
             )
             api._window = window
             webview.start(gui="edgechromium", private_mode=False, storage_path=str(store_dir))
