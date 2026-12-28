@@ -111,6 +111,8 @@ class JobManager:
         self._changed: dict[int, int] = {}
         self._removed: dict[int, int] = {}
         self._idle = threading.Condition()
+        self.on_done = None  # called with the counts below once the queue has run empty
+        self._batch: dict = {}
         self.apply_settings(self.store.settings())
         for row in (self.store.jobs() if resume_unfinished else []):
             j = _Job(row)
@@ -235,11 +237,30 @@ class JobManager:
         self.store.update_job(j.id, status=status, **fields)
         self._touch(j)
 
+    def _batch_end(self, quiet: bool = False) -> None:
+        """After a job ended: when it was the last one, report the whole batch once. quiet: the user stopped it."""
+        with self._lock:
+            if not self._batch or self.busy():
+                return
+            n, self._batch = self._batch, {}
+        if self.on_done and not quiet:
+            try:
+                self.on_done(n)
+            except Exception:  # noqa: BLE001 - never stop a worker for a notification
+                traceback.print_exc()
+
+    def _count(self, what: str, title: str = "") -> None:
+        with self._lock:
+            self._batch[what] = self._batch.get(what, 0) + 1
+            if title:
+                self._batch["title"] = title
+
     def _worker(self) -> None:
         while True:
             jid = self._q.get()
             j = self._jobs.get(jid)
             if not j or j.status != "queued":
+                self._batch_end(quiet=True)
                 continue
             if j.stop.is_set():
                 self._set(j, "paused" if j.stop_reason == "paused" else "cancelled")
@@ -256,15 +277,20 @@ class JobManager:
         except Cancelled:
             self._set(j, "paused" if j.stop_reason == "paused" else "cancelled")
             j.note = ""
+            self._batch_end(quiet=True)
             return
         except DownloadError as e:
             j.error, j.hint, j.note = str(e)[:500], e.user_hint, ""
+            self._count("failed")
             self._set(j, "failed", error=j.error)
+            self._batch_end()
             return
         except Exception as e:  # unexpected: keep the app alive, show the reason
             traceback.print_exc()
             j.error, j.note = f"{type(e).__name__}: {e}"[:500], ""
+            self._count("failed")
             self._set(j, "failed", error=j.error)
+            self._batch_end()
             return
         j.files = result.get("files") or []
         j.title = result.get("title") or j.title
@@ -279,10 +305,12 @@ class JobManager:
             if j.project and prev.get("project", "") != j.project:
                 j.note += " (chưa chuyển vào dự án)"
             j.project = prev.get("project") or ""
+        self._count(*(("skipped",) if result.get("skipped") else ("done", j.title)))
         self._set(j, "skipped" if result.get("skipped") else "done",
                   files=j.files, title=j.title, thumb=j.thumb, media_id=j.media_id, project=j.project)
         if j.media_id:  # the picture link expires: keep a copy, without holding up the next download
             threading.Thread(target=self.thumb_file, args=(j.platform, j.media_id), daemon=True).start()
+        self._batch_end()
 
     def _refresh_lost(self, j: _Job) -> None:
         """Older list entries of a video whose file was gone point at the new download."""

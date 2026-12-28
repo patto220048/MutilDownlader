@@ -55,6 +55,7 @@ class Api:
         from viral.collect import Scheduler
         self._ai: dict = {}
         self._sched = Scheduler(self._mgr.store.settings)
+        self._mgr.on_done = self._queue_done
 
     # ---- startup / state
     def init(self) -> dict:
@@ -68,6 +69,12 @@ class Api:
             "js_runtime": bool(find_js_runtime()),
             "native_window": self._window is not None,
         }
+
+    def _queue_done(self, n: dict) -> None:
+        from core import notify_win
+        msg = notify_win.summary(n)
+        if msg and self._window is not None and self._mgr.settings.get("notify_done", True):
+            notify_win.show(self._window.native, *msg)
 
     def poll(self, rev: int = 0) -> dict:
         return self._mgr.changes(int(rev or 0))
@@ -150,6 +157,14 @@ class Api:
     def create_project(self, name: str) -> dict:
         from core import projects
         return projects.create(self._mgr, name)
+
+    def rename_project(self, old: str, new: str, sure: bool = False) -> dict:
+        from core import capcut, projects
+        used = {} if sure else capcut.used_in(projects.files_in(self._mgr, old))
+        if used:
+            return {"linked": len(used), "in": sorted({n for v in used.values() for n in v})}
+        r = projects.rename(self._mgr, old, new)
+        return r if "error" in r else {**r, "settings": self._mgr.store.settings()}
 
     def to_capcut(self, items: list, project: str = "", sure: bool = False) -> dict:
         """New CapCut project with these videos, in the order given. project: move them there first."""

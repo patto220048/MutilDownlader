@@ -68,7 +68,7 @@
         <button data-v="all" class="on">Tất cả <em></em></button><button data-v="active">Đang tải <em></em></button><button data-v="done">Xong <em></em></button><button data-v="failed">Lỗi <em></em></button><button data-v="gone" title="File không còn ở chỗ cũ">Mất file <em></em></button>
       </div>
       <select id="dlUseF" class="input psel" title="Lọc theo tình trạng sử dụng"></select>
-      <select id="dlProjF" class="input psel" title="Lọc theo dự án"></select>
+      <select id="dlProjF" class="input psel" title="Lọc theo dự án"></select><button class="ic" id="dlRen" title="Đổi tên dự án này" hidden>✎</button>
       <input id="dlQ" class="input" placeholder="Tìm theo tên video…">
       <span class="grow"></span>
       <button class="btn ghost sm" id="btnOpenDir">Mở thư mục</button>
@@ -174,7 +174,7 @@
     <div class="toolbar dlbar">
       <div class="seg" id="histPlat"></div>
       <select id="histUseF" class="input psel" title="Lọc theo tình trạng sử dụng"></select>
-      <select id="histProjF" class="input psel" title="Lọc theo dự án"></select>
+      <select id="histProjF" class="input psel" title="Lọc theo dự án"></select><button class="ic" id="histRen" title="Đổi tên dự án này" hidden>✎</button>
       <input id="histQ" class="input" placeholder="Tìm theo tên, link, mã…">
       <span class="grow"></span>
     </div>
@@ -205,6 +205,12 @@
     </div>
   </div>
   <datalist id="projList"></datalist>
+  <div id="rnModal" class="modal" hidden><form class="mbox" id="rnForm" style="width:min(460px,100%)" onsubmit="return false">
+    <h3 style="margin:0 0 10px">Đổi tên dự án “<span id="rnOld"></span>”</h3>
+    <input id="rnNew" class="input" maxlength="60" style="width:100%" autocomplete="off">
+    <div class="muted" id="rnMsg" style="margin:10px 0"></div>
+    <div class="row"><span class="grow"></span><button type="button" class="btn ghost sm" id="rnNo">Huỷ</button><button class="btn primary sm" id="rnYes">Đổi tên</button></div>
+  </form></div>
   <div id="selBar" class="selbar" hidden>
     <b id="selN"></b>
     <button class="btn ghost sm" id="selAll">Chọn tất cả đang hiện</button>
@@ -233,6 +239,7 @@
       <label>Số video tải cùng lúc<input class="input sm" type="number" min="1" max="6" name="concurrency"></label>
       <label>Douyin: số video tối đa mỗi phút <small>(thấp hơn = ít bị chặn hơn, mặc định 18)</small><input class="input sm" type="number" min="1" max="60" name="douyin_per_minute"></label>
       <label class="chk"><input type="checkbox" name="watch_clipboard"> Gợi ý tải khi clipboard có link</label>
+      <label class="chk"><input type="checkbox" name="notify_done"> Thông báo Windows khi tải xong cả hàng chờ (chỉ khi bạn đang ở cửa sổ khác)</label>
 
       <h3>Đăng nhập &amp; mạng</h3>
       <label>Cookie trình duyệt <small>(Instagram, bài riêng tư; dự phòng cho Douyin)</small>

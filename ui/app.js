@@ -355,6 +355,33 @@ async function toggleUsed(item, x) {
 const projTag = x => usedTag(x) + (x.project ? `<span class="tag ptag" title="Dự án: ${esc(x.project)}">🗂 ${esc(x.project)}</span>` : "") + capTag(x);
 const pick = k => `<label class="pick" title="Chọn (giữ Shift để chọn cả đoạn)"><input type="checkbox"${Sel[k[0]].has(k[1]) ? " checked" : ""}></label>`;
 
+// rename: the pencil next to the project filter, for the project picked there
+const RN = { old: "", sure: "" };
+function drawRen(k) { $(`#${k}Ren`).hidden = PF[k] === "*" || !PF[k]; }
+function renSay(text, warn) { $("#rnMsg").textContent = text; $("#rnMsg").classList.toggle("warn-text", !!warn); }
+function renReset() { RN.sure = ""; $("#rnYes").textContent = "Đổi tên"; renSay("Thư mục trên máy cũng được đổi tên theo, video vẫn ở trong đó."); }
+for (const k of ["dl", "hist"]) $(`#${k}Ren`).onclick = () => {
+  RN.old = PF[k]; $("#rnOld").textContent = RN.old; $("#rnNew").value = RN.old; renReset();
+  $("#rnModal").hidden = false; $("#rnNew").focus(); $("#rnNew").select();
+};
+$("#rnNo").onclick = () => ($("#rnModal").hidden = true);
+$("#rnNew").addEventListener("input", renReset);
+$("#rnForm").onsubmit = async e => {
+  e.preventDefault(); const b = $("#rnYes"), name = $("#rnNew").value.trim(); if (b.disabled) return;
+  b.disabled = true; let r;
+  try { r = await call("rename_project", RN.old, name, !!name && RN.sure === name); } catch (x) { r = { error: String(x) }; }
+  b.disabled = false;
+  if (r.error) return renSay(r.error, true);
+  if (r.linked) {
+    RN.sure = name; b.textContent = "Vẫn đổi tên";
+    return renSay(`${r.linked} file đang dùng trong dự án CapCut “${r.in.slice(0, 3).join("”, “")}”${r.in.length > 3 ? ` và ${r.in.length - 3} dự án khác` : ""}. Đổi tên thì CapCut sẽ báo mất media ở các dự án đó.`, true);
+  }
+  $("#rnModal").hidden = true;
+  for (const k of ["dl", "hist"]) if (PF[k] === RN.old) PF[k] = r.name;
+  S.settings = r.settings; $("#dlProject").value = r.settings.dl_project || "";
+  await poll(); await loadHistory(); await loadProjects(); layoutJobs(); renderHistory(); checkGone();
+  toast(`Đã đổi tên thành “${r.name}”`);
+};
 async function loadProjects() {
   const names = await call("projects"); if (!Array.isArray(names)) return;
   $("#projList").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
@@ -364,10 +391,10 @@ async function loadProjects() {
     if (!names.length) PF[k] = "*";
     el.hidden = !names.length;
     el.innerHTML = `<option value="*">Mọi dự án</option><option value="">Chưa có dự án</option>` + names.map(n => `<option value="${esc("=" + n)}">${esc(n)}</option>`).join("");
-    el.value = PF[k] === "*" || !PF[k] ? PF[k] : "=" + PF[k];
+    el.value = PF[k] === "*" || !PF[k] ? PF[k] : "=" + PF[k]; drawRen(k);
   }
 }
-for (const k of ["dl", "hist"]) $(`#${k}ProjF`).onchange = e => { PF[k] = e.target.value.replace(/^=/, ""); k === "dl" ? layoutJobs() : renderHistory(); };
+for (const k of ["dl", "hist"]) $(`#${k}ProjF`).onchange = e => { PF[k] = e.target.value.replace(/^=/, ""); drawRen(k); k === "dl" ? layoutJobs() : renderHistory(); };
 $("#dlProject").addEventListener("change", e => call("save_settings", { dl_project: e.target.value.trim() }).then(r => (S.settings = r.settings)));
 
 /** Look again which files are gone; redraws only when that changed. */

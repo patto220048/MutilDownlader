@@ -136,6 +136,71 @@ def create(mgr, name: str) -> dict:
     return {"name": name, "path": str(p), "new": new}
 
 
+def files_in(mgr, project: str) -> list[str]:
+    """Everything in the folder of a project, also what the app did not put there."""
+    return [os.path.join(d, f) for d, _, fs in os.walk(folder(mgr.settings, "", project)) for f in fs] if project else []
+
+
+def rename(mgr, old: str, new: str) -> dict:
+    """Rename a project and its folder. The folder moves in one step: it all works or nothing changes."""
+    from engines.base import PLATFORM_LABEL
+
+    with _lock:
+        known = names(mgr)
+        old = next((k for k in known if k.casefold() == (old or "").casefold()), "")
+        new = clean_name(new)
+        if not old:
+            return {"error": "Không tìm thấy dự án này."}
+        if not new:
+            return {"error": "Hãy nhập tên mới."}
+        if new == old:
+            return {"name": old, "files": 0}
+        platforms = {x.casefold() for x in PLATFORM_LABEL.values()}
+        if old.casefold() in platforms or new.casefold() in platforms:
+            return {"error": "Tên này trùng với thư mục của một nền tảng (TikTok, Douyin…). Hãy dùng tên khác."}
+        a, b = folder(mgr.settings, "", old), folder(mgr.settings, "", new)
+        if new.casefold() != old.casefold() and (b.exists() or any(k.casefold() == new.casefold() for k in known)):
+            return {"error": f"Đã có dự án hoặc thư mục tên “{new}”. Muốn gộp, hãy chọn các video rồi bấm “Chuyển vào dự án”."}
+        if any(j.project == old and j.status in ("running", "waiting") for j in list(mgr._jobs.values())):
+            return {"error": "Dự án này đang có video tải dở. Đợi tải xong hoặc tạm dừng rồi đổi tên."}
+        head = str(a).rstrip("\\/") + os.sep
+
+        def moved(f: str) -> str:
+            return str(b / f[len(head):]) if f.casefold().startswith(head.casefold()) else f
+
+        rows, n = [], 0
+        for r in mgr.store.places():
+            files = json.loads(r["files"] or "[]")
+            to, project = [moved(f) for f in files], new if r["project"] == old else r["project"]
+            if to != files or project != r["project"]:
+                n += r["t"] == "history"
+                rows.append({**r, "files": json.dumps(to, ensure_ascii=False), "project": project})
+        there = a.is_dir()
+        try:
+            if there:
+                os.rename(a, b)
+        except OSError:
+            return {"error": "Không đổi tên được: có file trong thư mục đang mở ở nơi khác (trình phát, CapCut, File Explorer). Đóng lại rồi thử lần nữa."}
+        try:
+            mgr.store.set_places(rows)
+        except Exception as e:  # noqa: BLE001 - the records still name the old folder: put it back
+            if there:
+                os.rename(b, a)
+            return {"error": f"Không ghi được dữ liệu, đã giữ tên cũ: {e}"}
+        for j in list(mgr._jobs.values()):
+            to = [moved(f) for f in j.files]
+            if j.project == old or to != j.files:
+                j.files, j.project = to, new if j.project == old else j.project
+                mgr._touch(j)
+        s = mgr.settings
+        made = [new if x.casefold() == old.casefold() else x for x in s.get("project_names") or []]
+        keep = {"project_names": made}
+        if (s.get("dl_project") or "").casefold() == old.casefold():
+            keep["dl_project"] = new
+        mgr.apply_settings(mgr.store.save_settings(keep))
+        return {"name": new, "files": n}
+
+
 def would_move(mgr, items: list[dict], project: str) -> list[str]:
     """Files that assign() would take to another folder."""
     project, out = clean_name(project, names(mgr)), []

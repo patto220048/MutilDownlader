@@ -118,6 +118,7 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .ptag { max-width: 160px; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .ctag { background: #7c5cff33; white-space: nowrap; }
 .utag, .pview .utag { background: var(--ok); color: #04140c; font-weight: 600; white-space: nowrap; }
+.warn-text { color: var(--warn) !important; }
 #dlUseF, #histUseF { flex: none; width: 205px; max-width: none; }
 .ic.on { color: var(--ok); border-color: var(--ok); }
 .jl .job.isused .thumb img { opacity: .5; }

@@ -48,6 +48,7 @@ DEFAULT_SETTINGS = {
     "douyin_per_minute": 18,
     "skip_downloaded": True,
     "watch_clipboard": True,
+    "notify_done": True,          # Windows notification when the queue is empty and the app is not in front
     "dl_view": "grid",  # download list: grid | list | compact
     "dl_size": "m",  # s | m | l
     "hist_view": "grid",  # history page, same choices
@@ -281,6 +282,17 @@ class Store:
     def set_history_place(self, platform: str, media_id: str, files: list, project: str) -> None:
         self._exec("UPDATE history SET files=?, project=? WHERE platform=? AND media_id=?",
                    (json.dumps(files, ensure_ascii=False), project, platform, media_id))
+
+    def places(self) -> list[dict]:
+        """Every record that names files: {"t": table, "id": rowid, "files", "project"}."""
+        return [r for t in ("jobs", "history")
+                for r in self._all(f"SELECT '{t}' AS t, rowid AS id, files, project FROM {t}")]
+
+    def set_places(self, rows: list[dict]) -> None:
+        """All or nothing."""
+        with self._lock, self._db:
+            for r in rows:
+                self._db.execute(f"UPDATE {r['t']} SET files=?, project=? WHERE rowid=?", (r["files"], r["project"], r["id"]))
 
     def history_projects(self) -> list[dict]:
         return self._all("SELECT DISTINCT project FROM history WHERE project<>''")
