@@ -195,6 +195,7 @@ function jobHtml(j) {
   const gone = isGone(j);
   if (finished && gone) acts.push(`<button class="ic" data-a="again" title="Tải lại">↻</button>`);
   else if (file) acts.push(`<button class="ic" data-a="open" title="Mở bằng trình phát của máy">▶</button>`, `<button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>`);
+  if (finished && j.media_id) acts.push(useBtn(j));
   if (!ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="remove" title="Xoá khỏi danh sách (không xoá file)">🗑</button>`);
   return `${pick(["dl", String(j.id)])}${thumbHtml(j.thumb, label, gone ? "" : file, finished && j.media_id ? j.platform + "/" + j.media_id : "")}
   <div class="meta">
@@ -209,7 +210,7 @@ function jobHtml(j) {
 const jobEls = new Map();
 /** Draws one job; returns true when the list has to be laid out again. */
 function renderJob(j) {
-  const sig = JSON.stringify([j.status, j.title, j.thumb, j.files, j.error, j.hint, j.project, isGone(j), capIn(j)]);
+  const sig = JSON.stringify([j.status, j.title, j.thumb, j.files, j.error, j.hint, j.project, isGone(j), capIn(j), usedAt(j)]);
   let el = jobEls.get(j.id);
   if (el && el._sig === sig) {  // only the progress moved: keep the picture and the buttons in place
     if (!isGone(j) || GROUP[j.status] !== "done") $(".st", el).textContent = jobState(j);
@@ -218,7 +219,7 @@ function renderJob(j) {
     return false;
   }
   if (!el) { el = document.createElement("div"); el.id = "job-" + j.id; jobEls.set(j.id, el); }
-  el._sig = sig; el.className = "job " + j.status; el.innerHTML = jobHtml(j); watchThumbs(el);
+  el._sig = sig; el.className = "job " + j.status + (usedAt(j) ? " isused" : ""); el.innerHTML = jobHtml(j); watchThumbs(el);
   return true;
 }
 
@@ -246,7 +247,8 @@ function byDay(items, time, node) {
 /** Filter, newest first, one heading per day. */
 function layoutJobs() {
   const all = [...S.jobs.values()], q = D.q.trim().toLowerCase();
-  const mine = all.filter(j => inProject("dl", j)), n = { all: mine.length, active: 0, done: 0, failed: 0, gone: 0 };
+  const here = all.filter(j => inProject("dl", j)); drawUseF("dl", here);
+  const mine = here.filter(j => inUse("dl", j)), n = { all: mine.length, active: 0, done: 0, failed: 0, gone: 0 };
   mine.forEach(j => { n[GROUP[j.status] || "active"]++; if (GROUP[j.status] === "done" && isGone(j)) n.gone++; });
   if (D.filter === "gone" && !n.gone) D.filter = "all";
   $("#dlFilter [data-v=gone]").hidden = !n.gone;
@@ -285,6 +287,7 @@ $("#jobs").addEventListener("click", e => {
   const id = +b.closest(".job").id.slice(4); const j = S.jobs.get(id); const a = b.dataset.a;
   if (a === "view") GROUP[j.status] === "done" ? openView("dl", String(id)) : openFile(j.files[0]);
   else if (a === "open") openFile(j.files[0]);
+  else if (a === "use") toggleUsed({ id }, j);
   else if (a === "again") call("redownload_many", [{ id }]).then(n => { toast(n ? "Đã thêm vào hàng đợi" : "Video này đang có trong hàng đợi"); kick(); });
   else if (a === "reveal") call("reveal", j.files[0]);
   else call(a, id).then(kick);
@@ -324,7 +327,32 @@ const inProject = (k, x) => PF[k] === "*" || (x.project || "") === PF[k];
 S.cap = {};  // file -> CapCut projects that use it
 const capIn = x => [...new Set((x.files || []).flatMap(f => S.cap[f] || []))];
 const capTag = x => { const n = capIn(x); return n.length ? `<span class="tag ctag" title="Đang dùng trong dự án CapCut: ${esc(n.join(", "))}. Chuyển hoặc xoá file sẽ làm CapCut mất media.">🎬 CapCut</span>` : ""; };
-const projTag = x => (x.project ? `<span class="tag ptag" title="Dự án: ${esc(x.project)}">🗂 ${esc(x.project)}</span>` : "") + capTag(x);
+S.used = {};  // "platform/id" -> when it was marked as used (by hand only)
+const UF = { dl: "*", hist: "*" }, USE = { "*": "Mọi tình trạng", new: "Chưa dùng", cap: "Đang trong CapCut", used: "Đã dùng" };
+const usedAt = x => (x.media_id && S.used[x.platform + "/" + x.media_id]) || 0;
+const useOf = x => (usedAt(x) ? "used" : capIn(x).length ? "cap" : "new");
+const inUse = (k, x) => UF[k] === "*" || useOf(x) === UF[k];
+const usedTag = x => (usedAt(x) ? `<span class="tag utag" title="Đánh dấu ngày ${new Date(usedAt(x) * 1000).toLocaleDateString("vi-VN")}">✔ Đã dùng</span>` : "");
+const useBtn = x => `<button class="ic${usedAt(x) ? " on" : ""}" data-a="use" title="${usedAt(x) ? "Bỏ đánh dấu Đã dùng" : "Đánh dấu Đã dùng"}">✔</button>`;
+function drawUseF(k, rows) {
+  const n = { "*": rows.length, new: 0, cap: 0, used: 0 }; rows.forEach(x => n[useOf(x)]++);
+  const el = $(`#${k}UseF`), html = Object.keys(USE).map(v => `<option value="${v}">${USE[v]} (${n[v]})</option>`).join("");
+  if (el._html !== html) { el._html = html; el.innerHTML = html; }  // untouched while nothing changed: it may be open
+  el.value = UF[k];
+}
+for (const k of ["dl", "hist"]) $(`#${k}UseF`).onchange = e => { UF[k] = e.target.value; k === "dl" ? layoutJobs() : renderHistory(); };
+function setUsed(used) {
+  if (!used || used.error || JSON.stringify(used) === JSON.stringify(S.used)) return;
+  S.used = used; S.jobs.forEach(renderJob); layoutJobs();
+  if (curTab() === "hist") renderHistory();
+  if (V.rows.length) renderGrid();
+}
+async function toggleUsed(item, x) {
+  const on = !usedAt(x), r = await call("mark_used", [item], on);
+  if (!r.n) return toast("Chưa đánh dấu được video này.");
+  setUsed(r.used); toast(on ? "Đã đánh dấu Đã dùng" : "Đã bỏ đánh dấu");
+}
+const projTag = x => usedTag(x) + (x.project ? `<span class="tag ptag" title="Dự án: ${esc(x.project)}">🗂 ${esc(x.project)}</span>` : "") + capTag(x);
 const pick = k => `<label class="pick" title="Chọn (giữ Shift để chọn cả đoạn)"><input type="checkbox"${Sel[k[0]].has(k[1]) ? " checked" : ""}></label>`;
 
 async function loadProjects() {
@@ -375,6 +403,8 @@ function drawSel() {
   if (!k) return;
   cards(k).forEach(el => { const on = Sel[k].has(keyOf(el)); el.classList.toggle("sel", on); const c = $(".pick input", el); if (c) c.checked = on; });
   $("#selN").textContent = `Đã chọn ${n} video`;
+  const off = n > 0 && [...Sel[k]].every(x => (k === "dl" ? S.jobs.has(+x) && usedAt(S.jobs.get(+x)) : S.used[x]));
+  $("#selUse").textContent = off ? "Bỏ đánh dấu Đã dùng" : "✔ Đã dùng"; $("#selUse").dataset.off = off ? "1" : "";
   $("#selDel").textContent = k === "dl" ? "Xoá khỏi danh sách" : "Xoá khỏi lịch sử"; delete $("#selDel").dataset.sure;
 }
 /** Selected videos that are filtered away or gone from the list must not be acted on unseen. */
@@ -458,6 +488,14 @@ $("#selCap").onclick = e => {
   toast(bits.join(" · "), 8000); clearSel();
  });
 };
+$("#selUse").onclick = e => {
+  const on = !e.target.dataset.off;
+  bulk(e.target, "Đang lưu…", async items => {
+    const r = await call("mark_used", items, on); if (r.error) throw r.error;
+    clearSel(); setUsed(r.used);
+    toast((on ? `Đã đánh dấu ${r.n} video là Đã dùng` : `Đã bỏ đánh dấu ${r.n} video`) + (r.skipped ? ` · ${r.skipped} video chưa tải xong, bỏ qua` : ""), 3500);
+  });
+};
 $("#selCopy").onclick = async e => {
   const btn = e.target;
   const dest = S.native ? await call("pick_folder", S.settings.out_dir) : prompt("Chép vào thư mục nào? Nhập đường dẫn đầy đủ:", S.settings.out_dir);
@@ -507,12 +545,21 @@ function drawPick() {
   const on = Sel[P.k].has(P.list[P.at].key);
   $("#pPick").textContent = on ? "✓ Đã chọn" : "Chọn video này"; $("#pPick").classList.toggle("on", on);
 }
+function drawTags() {
+  const v = P.list[P.at];
+  $("#pTags").innerHTML = `<span class="tag ${esc(v.x.platform)}">${esc(S.labels[v.x.platform] || v.x.platform)}</span> ${projTag(v.x)}${v.n > 1 ? ` <span class="tag">${v.i + 1}/${v.n}</span>` : ""}`;
+  $("#pUse").hidden = !v.x.media_id; $("#pUse").textContent = usedAt(v.x) ? "Bỏ đánh dấu Đã dùng" : "✔ Đã dùng";
+}
+async function useView() {
+  const v = P.list[P.at]; if (!v.x.media_id) return;
+  await toggleUsed(v.item, v.x); if (!$("#pModal").hidden) drawTags();
+}
 async function showView(mode) {
   const v = P.list[P.at], req = ++P.req, stage = $("#pStage");
   dropMedia();
   $("#pPos").textContent = `${P.at + 1} / ${P.list.length}`;
   $("#pTitle").textContent = cleanTitle(v.x.title) || v.x.url; $("#pTitle").title = v.x.title || "";
-  $("#pTags").innerHTML = `<span class="tag ${esc(v.x.platform)}">${esc(S.labels[v.x.platform] || v.x.platform)}</span> ${projTag(v.x)}${v.n > 1 ? ` <span class="tag">${v.i + 1}/${v.n}</span>` : ""}`;
+  drawTags();
   $("#pPrev").disabled = P.at === 0; $("#pNext").disabled = P.at === P.list.length - 1;
   drawPick();
   mode = mode || (P.noHevc ? "auto" : "raw");
@@ -573,7 +620,7 @@ function pickView() {
   const s = Sel[P.k], key = P.list[P.at].key; s.has(key) ? s.delete(key) : s.add(key);
   Sel.last = key; drawSel(); drawPick();
 }
-$("#pClose").onclick = closeView; $("#pPrev").onclick = () => stepView(-1); $("#pNext").onclick = () => stepView(1); $("#pPick").onclick = pickView;
+$("#pClose").onclick = closeView; $("#pPrev").onclick = () => stepView(-1); $("#pNext").onclick = () => stepView(1); $("#pPick").onclick = pickView; $("#pUse").onclick = useView;
 $("#pOpen").onclick = () => { $("#pStage video, #pStage audio")?.pause(); openFile(P.list[P.at].f); };
 $("#pReveal").onclick = () => call("reveal", P.list[P.at].f);
 $("#pStage").onclick = e => { if (e.target.id === "pStage") closeView(); };
@@ -582,7 +629,7 @@ document.addEventListener("keydown", e => {  // before the player's own keys, wh
   const m = $("#pStage video, #pStage audio"), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   const seek = d => m && (m.currentTime = Math.max(0, Math.min((m.duration || 0) - .1, m.currentTime + d)));
   const act = { Escape: closeView, ArrowLeft: () => (e.shiftKey ? seek(-5) : stepView(-1)), ArrowRight: () => (e.shiftKey ? seek(5) : stepView(1)),
-    " ": () => m && (m.paused ? m.play() : m.pause()), s: () => !e.repeat && pickView(), m: () => m && (m.muted = !m.muted) }[k];
+    " ": () => m && (m.paused ? m.play() : m.pause()), s: () => !e.repeat && pickView(), d: () => !e.repeat && useView(), m: () => m && (m.muted = !m.muted) }[k];
   if (!act) return;
   e.preventDefault(); e.stopImmediatePropagation(); act();
 }, true);
@@ -600,13 +647,14 @@ async function loadHistory() {
 function histCard(h) {
   const label = S.labels[h.platform] || h.platform, gone = isGone(h), file = gone ? "" : h.files[0], el = document.createElement("div");
   const at = new Date(h.finished * 1000);
-  el.className = "job done"; el._h = h;
+  el.className = "job done" + (usedAt(h) ? " isused" : ""); el._h = h;
   el.innerHTML = `${pick(["hist", h.platform + "/" + h.media_id])}${thumbHtml(h.thumb, label, file, h.platform + "/" + h.media_id)}
     <div class="meta"><div class="title" title="${esc(h.title || h.url)}">${esc(cleanTitle(h.title) || h.url)}</div>
       <div class="sub"><span class="tag ${esc(h.platform)}">${esc(label)}</span>
       <span title="${esc(at.toLocaleString("vi-VN"))}">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>${gone ? `<span class="st lost" title="File không còn ở chỗ cũ: ${esc(h.files[0])}">Mất file</span>` : ""}${projTag(h)}<span class="note url">${esc(h.url)}</span></div></div>
     <div class="acts">
       ${file ? `<button class="ic" data-a="open" title="Mở bằng trình phát của máy">▶</button><button class="ic" data-a="reveal" title="Mở thư mục chứa">📁</button>` : ""}
+      ${useBtn(h)}
       <button class="ic" data-a="again" title="Tải lại">↻</button>
       <button class="ic" data-a="del" title="Xoá khỏi lịch sử (không xoá file)">🗑</button>
     </div>`;
@@ -614,7 +662,8 @@ function histCard(h) {
   return el;
 }
 function renderHistory() {
-  const mine = H.rows.filter(h => inProject("hist", h)), lost = mine.filter(isGone).length;
+  const here = H.rows.filter(h => inProject("hist", h)); drawUseF("hist", here);
+  const mine = here.filter(h => inUse("hist", h)), lost = mine.filter(isGone).length;
   const n = {}; mine.forEach(h => (n[h.platform] = (n[h.platform] || 0) + 1));
   if (!lost) H.gone = false;
   if (!n[H.plat]) H.plat = "";
@@ -634,6 +683,7 @@ $("#hist").addEventListener("click", e => {
   const h = b.closest(".job")._h, a = b.dataset.a;
   if (a === "view") openView("hist", h.platform + "/" + h.media_id);
   if (a === "open") openFile(h.files[0]);
+  if (a === "use") toggleUsed({ p: h.platform, m: h.media_id }, h);
   if (a === "reveal") call("reveal", h.files[0]);
   if (a === "again") call("redownload_many", [{ p: h.platform, m: h.media_id }]).then(() => { toast("Đã thêm vào hàng đợi"); kick(); });
   if (a === "del") call("delete_history", h.platform, h.media_id).then(loadHistory);
@@ -744,7 +794,7 @@ async function boot() {
   for (const k in LOOK) setLook(k, d.settings[k + "_view"], d.settings[k + "_size"]);
   fillSettings(d.settings); setFfmpeg(d.ffmpeg); tgStateText(); ytStateText(); $("#warnJs").hidden = d.js_runtime;
   $("#dlProject").value = d.settings.dl_project || "";
-  applyChanges(d.snapshot); loadProjects(); checkGone();
+  applyChanges(d.snapshot); loadProjects(); checkGone(); call("used_videos").then(setUsed);
   poll();
   checkClipboard();
 }
@@ -820,6 +870,7 @@ async function loadList(more = false) {
   renderGrid(more ? r.rows : null);
 }
 
+const isUsed = v => !!S.used[(v.platform || "tiktok") + "/" + v.id];
 function cardHtml(v) {
   const by = $("#fScale .on").dataset.v === "1";
   const sc = by ? v.niche_score : v.score;
@@ -828,7 +879,7 @@ function cardHtml(v) {
     <div class="vcover" data-a="detail">${v.cover_url ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.cover_url)}" onerror="this.remove()">` : ""}
       <input type="checkbox" class="pick" data-a="pick" ${V.sel.has(v.id) ? "checked" : ""}>
       <button class="star ${v.saved ? "on" : ""}" data-a="star" title="Lưu vào sổ ý tưởng">${v.saved ? "★" : "☆"}</button>
-      ${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}${v.platform === "youtube" ? `<span class="ytb">▶ YouTube${v.region ? " · " + esc(rgName(v.region)) : ""}</span>` : ""}
+      ${isUsed(v) ? `<span class="dl usd">✔ ĐÃ DÙNG</span>` : v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}${v.platform === "youtube" ? `<span class="ytb">▶ YouTube${v.region ? " · " + esc(rgName(v.region)) : ""}</span>` : ""}
       <span class="score ${scoreCls(sc)}">${Math.round(sc)}</span><span class="trend">${TREND[v.trend] || ""}</span>
       <span class="views">▶ ${num(v.views)}</span><span class="vph">${num(v.velocity)}/giờ</span></div>
     <div class="vbody">
@@ -889,7 +940,7 @@ $("#vAll").onclick = () => {
   V.rows.forEach(v => on ? V.sel.delete(v.id) : V.sel.add(v.id)); renderGrid();
 };
 $("#vDl").onclick = () => { queue(V.rows.filter(v => V.sel.has(v.id)).map(v => v.url)); V.sel.clear(); renderGrid(); };
-$("#vTop").onclick = () => queue(V.rows.filter(v => !v.downloaded).slice(0, 10).map(v => v.url));
+$("#vTop").onclick = () => queue(V.rows.filter(v => !v.downloaded && !isUsed(v)).slice(0, 10).map(v => v.url));
 $("#vCsv").onclick = async () => { const p = await call("v_export", filters()); toast("Đã lưu " + p, 4000); call("reveal", p); };
 $("#vCollect").onclick = async () => {
   const r = await call("v_collect_now"); toast(r.ok ? "Bắt đầu thu thập…" : "Đang có lượt thu thập chạy"); setTimeout(loadOverview, 1500);
@@ -1391,7 +1442,7 @@ async function renderSuggest(cid) {
       <div class="sgb"><div class="vdesc" title="${esc(v.description)}">${esc(v.description || "(không có mô tả)")}</div>
         <div class="muted">${v.platform === "youtube" ? "▶ YouTube" : "TikTok"} · @${esc(v.handle || "")} · ${ageText(v.age_h)}${v.duration_ms ? " · " + Math.round(v.duration_ms / 1000) + "s" : ""}</div>
         <div class="muted">▶ <b>${num(v.views)}</b> · ${num(v.velocity)}/giờ · Viral <b class="${scoreCls(v.score)}">${Math.round(v.score)}</b> · khớp: ${v.matched.map(esc).join(", ")}</div>
-        <div class="vacts">${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}<button class="btn primary sm" data-a="dl">${v.downloaded ? "Tải lại" : "Tải"}</button>
+        <div class="vacts">${v.used ? `<span class="tag utag">✔ Đã dùng</span>` : ""}${v.downloaded ? `<span class="dl">ĐÃ TẢI</span>` : ""}<button class="btn primary sm" data-a="dl">${v.downloaded ? "Tải lại" : "Tải"}</button>
           <button class="btn ghost sm" data-a="detail" title="Chi tiết, phân tích, ✍️ viết kịch bản">✍️</button><button class="btn ghost sm" data-a="open">Mở</button>
           <button class="btn ghost sm" data-a="used">${v.used ? "Bỏ đánh dấu" : "Đã dùng"}</button></div></div></div>`).join("") ||
       `<div class="muted">Chưa có video nào khớp. Thêm từ khoá hoặc bấm “Tìm thêm ngay”.</div>`}</div></div>`;
@@ -1425,7 +1476,7 @@ async function renderSuggest(cid) {
     else if (a === "open") call("open_url", v.url);
     else if (a === "detail") openDetail(v.id);
     else if (a === "used") {
-      await call("my_used", cid, v.id, !v.used);
+      setUsed((await call("my_used", cid, v.id, !v.used)).used);
       toast(v.used ? "Đã bỏ đánh dấu" : "Đã đánh dấu đã dùng: ẩn khỏi gợi ý"); renderSuggest(cid);
     }
   };

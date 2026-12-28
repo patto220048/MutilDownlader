@@ -647,6 +647,7 @@ def test_suggest_keywords_match_and_used(vdb):
     suggest.mark_used("UCs", "p1")
     assert "p1" not in [x["id"] for x in suggest.suggestions("UCs", set())["rows"]]
     assert [x["id"] for x in suggest.suggestions("UCs", set(), only="thần đồng")["rows"]] == ["p4"]
+    assert "p4" not in [x["id"] for x in suggest.suggestions("UCs", set(), used_files={"p4"})["rows"]]
     suggest.remove_keyword("UCs", "rubik")
     assert "rubik" not in [k["query"] for k in suggest.keywords("UCs")]  # stays removed
 
@@ -1160,3 +1161,28 @@ def test_moving_a_video_capcut_uses_is_asked_first(pmgr, monkeypatch, tmp_path):
     assert api.assign_project([two], "Tập 1")["moved"] == 1                     # not used: no question
     assert api.assign_project([one], "")["moved"] == 1                          # stays in its folder: no question
     assert api.assign_project([one], "Tập 1", True)["moved"] == 1 and not Path(f).exists()
+
+
+def test_used_mark_survives_and_joins_channel_marks(pmgr, vdb):
+    import ui_host
+    from viral import db, suggest
+    api = ui_host.Api.__new__(ui_host.Api)
+    api._mgr = pmgr
+    job = next(j for j in pmgr._jobs.values() if j.media_id == "1")
+    r = api.mark_used([{"id": job.id}, {"p": "tiktok", "m": "1"}])
+    first = r["used"]["tiktok/1"]
+    assert set(r["used"]) == {"tiktok/1"} and first > 0
+    assert api.mark_used([{"p": "tiktok", "m": "1"}])["used"]["tiktok/1"] == first  # keeps the first date
+    pmgr.store.add_history("tiktok", "1", "u", "t", "", [])  # downloaded again
+    pmgr.store.delete_history("tiktok", "1")
+    assert "tiktok/1" in api.used_videos()
+    con = db.connect()  # marked under Kênh tôi: shown here, and taken off from here
+    con.execute("INSERT INTO videos (id, url, platform) VALUES ('2','u','tiktok')")
+    con.commit()
+    suggest.mark_used("UCx", "2")
+    assert set(api.used_videos()) == {"tiktok/1", "tiktok/2"}
+    assert set(api.mark_used([{"p": "tiktok", "m": "2"}], False)["used"]) == {"tiktok/1"}
+    assert api.my_used("UCx", "1", False)["used"] == {}
+    job.status = "running"
+    r = api.mark_used([{"id": job.id}])
+    assert (r["n"], r["skipped"], r["used"]) == (0, 1, {})

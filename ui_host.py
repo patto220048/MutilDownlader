@@ -184,6 +184,28 @@ class Api:
             else:
                 self._mgr.store.delete_history(it.get("p", ""), it.get("m", ""))
 
+    # "Đã dùng": set by hand only. A video marked under Kênh tôi (per channel) counts as used here too.
+    def used_videos(self) -> dict:
+        """{"platform/media id": time marked}"""
+        from viral import suggest
+        out = {f"{p}/{v}": ts for p, v, ts in suggest.used_anywhere()}
+        out.update({f"{r['platform']}/{r['media_id']}": r["ts"] for r in self._mgr.store.used()})
+        return out
+
+    def mark_used(self, items: list, on: bool = True) -> dict:
+        from core import projects
+        from viral import suggest
+        n = skipped = 0
+        for t in projects._targets(self._mgr, items):
+            if not t["mid"] or (t["job"] and t["job"].status not in ("done", "skipped")):
+                skipped += 1
+                continue
+            self._mgr.store.mark_used(t["platform"], t["mid"], bool(on))
+            if not on:
+                suggest.unmark_everywhere(t["mid"])
+            n += 1
+        return {"n": n, "skipped": skipped, "used": self.used_videos()}
+
     def missing(self, paths: list) -> list:
         from core import projects
         return projects.missing(paths)
@@ -299,7 +321,7 @@ class Api:
     # ---- săn viral (GĐ 7)
     def _downloaded(self) -> set:
         from viral import db as vdb
-        ids = self._mgr.store.history_ids("tiktok")
+        ids = self._mgr.store.history_ids("tiktok") | self._mgr.store.history_ids("youtube")
         ids |= {r[0] for r in vdb.connect().execute("SELECT video_id FROM downloads")}
         return ids
 
@@ -673,7 +695,8 @@ class Api:
     def my_suggest(self, channel_id: str, show_used: bool = False, only: str = "") -> dict:
         from viral import suggest
         return {"ok": True, **suggest.suggestions(str(channel_id), self._downloaded(), show_used=bool(show_used),
-                                                  only=str(only or "") or None)}
+                                                  only=str(only or "") or None,
+                                                  used_files={r["media_id"] for r in self._mgr.store.used()})}
 
     def my_kw(self, channel_id: str, query: str, add: bool = True) -> dict:
         from viral import suggest
@@ -686,7 +709,10 @@ class Api:
     def my_used(self, channel_id: str, video_id: str, used: bool = True) -> dict:
         from viral import suggest
         suggest.mark_used(str(channel_id), str(video_id), bool(used))
-        return {"ok": True}
+        if not used:  # it may have been marked in the download list instead
+            for p in ("tiktok", "youtube"):
+                self._mgr.store.mark_used(p, str(video_id), False)
+        return {"ok": True, "used": self.used_videos()}
 
     def my_search(self, channel_id: str) -> dict:
         from viral import mychannel, suggest

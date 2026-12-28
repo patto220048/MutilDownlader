@@ -117,6 +117,11 @@ textarea:focus, .input:focus { border-color: var(--accent); }
 .st.lost { color: var(--warn); }
 .ptag { max-width: 160px; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .ctag { background: #7c5cff33; white-space: nowrap; }
+.utag, .pview .utag { background: var(--ok); color: #04140c; font-weight: 600; white-space: nowrap; }
+#dlUseF, #histUseF { flex: none; width: 205px; max-width: none; }
+.ic.on { color: var(--ok); border-color: var(--ok); }
+.jl .job.isused .thumb img { opacity: .5; }
+.vcover .dl.usd { background: #ffd166; }
 .jl[data-view=grid] .ptag { max-width: 100%; flex: 0 1 auto; }
 .proj { flex: 1 1 90px; min-width: 0; max-width: 260px; }
 .input-card #btnPaste { margin-left: auto; }

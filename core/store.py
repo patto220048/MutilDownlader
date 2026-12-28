@@ -105,6 +105,9 @@ CREATE TABLE IF NOT EXISTS history (
   platform TEXT, media_id TEXT, url TEXT, title TEXT, thumb TEXT, files TEXT,
   finished REAL, PRIMARY KEY (platform, media_id)
 );
+CREATE TABLE IF NOT EXISTS used (  -- apart from history: downloading again or clearing the history keeps the mark
+  platform TEXT, media_id TEXT, ts REAL, PRIMARY KEY (platform, media_id)
+);
 """
 
 
@@ -292,6 +295,15 @@ class Store:
 
     def history_ids(self, platform: str) -> set[str]:
         return {r["media_id"] for r in self._all("SELECT media_id FROM history WHERE platform=?", (platform,))}
+
+    def used(self) -> list[dict]:
+        return self._all("SELECT platform, media_id, ts FROM used")
+
+    def mark_used(self, platform: str, media_id: str, on: bool = True) -> None:
+        if on:  # the first date stays
+            self._exec("INSERT OR IGNORE INTO used VALUES (?,?,?)", (platform, media_id, time.time()))
+        else:
+            self._exec("DELETE FROM used WHERE platform=? AND media_id=?", (platform, media_id))
 
     def delete_history(self, platform: str, media_id: str) -> None:
         self._exec("DELETE FROM history WHERE platform=? AND media_id=?", (platform, media_id))

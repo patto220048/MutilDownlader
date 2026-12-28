@@ -112,6 +112,18 @@ def mark_used(channel_id: str, video_id: str, used: bool = True) -> None:
     con.commit()
 
 
+def used_anywhere() -> list[tuple]:
+    """(platform, video id, time) of every video marked for any channel."""
+    return [tuple(r) for r in db.connect().execute(
+        "SELECT v.platform, u.video_id, min(u.ts) FROM my_used u JOIN videos v ON v.id=u.video_id GROUP BY u.video_id")]
+
+
+def unmark_everywhere(video_id: str) -> None:
+    con = db.connect()
+    con.execute("DELETE FROM my_used WHERE video_id=?", (video_id,))
+    con.commit()
+
+
 def search(s: dict, ch: dict, log=print, force: bool = False) -> int:
     """YouTube Shorts search for each keyword of the channel (100 units each), at most every SEARCH_HOURS."""
     from viral import youtube
@@ -142,7 +154,8 @@ def search(s: dict, ch: dict, log=print, force: bool = False) -> int:
 
 
 def suggestions(channel_id: str, downloaded: set[str], limit: int = 40, show_used: bool = False,
-                only: str | None = None) -> dict:
+                only: str | None = None, used_files: set[str] = frozenset()) -> dict:
+    """used_files: downloaded videos marked as used; those are used for every channel."""
     from viral.service import ensure_scores
     ensure_scores()
     con = db.connect()
@@ -152,7 +165,7 @@ def suggestions(channel_id: str, downloaded: set[str], limit: int = 40, show_use
     need = _flat(only) if only else ""
     mine = {r["id"] for r in con.execute("SELECT id FROM my_channels")}
     own = {r["id"] for r in con.execute("SELECT id FROM my_videos")}
-    used = {r["video_id"] for r in con.execute("SELECT video_id FROM my_used WHERE channel_id=?", (channel_id,))}
+    used = {r["video_id"] for r in con.execute("SELECT video_id FROM my_used WHERE channel_id=?", (channel_id,))} | used_files
     durs = sorted(r["duration"] for r in con.execute(
         "SELECT duration FROM my_videos WHERE channel_id=? AND duration>0", (channel_id,)))
     d0 = durs[len(durs) // 2] if durs else None

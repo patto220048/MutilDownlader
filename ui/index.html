@@ -67,6 +67,7 @@
       <div class="seg" id="dlFilter">
         <button data-v="all" class="on">Tất cả <em></em></button><button data-v="active">Đang tải <em></em></button><button data-v="done">Xong <em></em></button><button data-v="failed">Lỗi <em></em></button><button data-v="gone" title="File không còn ở chỗ cũ">Mất file <em></em></button>
       </div>
+      <select id="dlUseF" class="input psel" title="Lọc theo tình trạng sử dụng"></select>
       <select id="dlProjF" class="input psel" title="Lọc theo dự án"></select>
       <input id="dlQ" class="input" placeholder="Tìm theo tên video…">
       <span class="grow"></span>
@@ -172,6 +173,7 @@
   <section id="tab-hist" class="tab">
     <div class="toolbar dlbar">
       <div class="seg" id="histPlat"></div>
+      <select id="histUseF" class="input psel" title="Lọc theo tình trạng sử dụng"></select>
       <select id="histProjF" class="input psel" title="Lọc theo dự án"></select>
       <input id="histQ" class="input" placeholder="Tìm theo tên, link, mã…">
       <span class="grow"></span>
@@ -196,9 +198,10 @@
     <div class="pbody"><button class="parrow" id="pPrev" title="Video trước (←)">‹</button><div id="pStage"></div><button class="parrow" id="pNext" title="Video sau (→)">›</button></div>
     <div class="pfoot">
       <button class="btn primary sm" id="pPick"></button>
+      <button class="btn ghost sm" id="pUse"></button>
       <button class="btn ghost sm" id="pOpen">Mở bằng trình phát khác</button>
       <button class="btn ghost sm" id="pReveal">Mở thư mục chứa</button>
-      <span class="muted">← → chuyển video · Shift + ← → tua 5 giây · Space dừng / phát · S chọn · M tắt tiếng</span>
+      <span class="muted">← → chuyển video · Shift + ← → tua 5 giây · Space dừng / phát · S chọn · D đã dùng · M tắt tiếng</span>
     </div>
   </div>
   <datalist id="projList"></datalist>
@@ -210,6 +213,7 @@
     <input id="selProj" class="input" list="projList" placeholder="Tên dự án…" maxlength="60">
     <button class="btn primary sm" id="selMove">Chuyển vào dự án</button>
     <button class="btn ghost sm" id="selCap" title="Tạo dự án CapCut mới có sẵn các video này, theo thứ tự bạn đã chọn">🎬 Đưa vào CapCut</button>
+    <button class="btn ghost sm" id="selUse" title="Đánh dấu video bạn đã làm xong, để không làm trùng">✔ Đã dùng</button>
     <button class="btn ghost sm" id="selCopy">Chép ra thư mục…</button>
     <button class="btn ghost sm" id="selAgain">Tải lại</button>
     <button class="btn ghost sm" id="selDel"></button>
