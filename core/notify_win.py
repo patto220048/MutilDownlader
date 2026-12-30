@@ -6,11 +6,29 @@ import sys
 _icon = None  # one tray icon, only visible while a notification is up
 
 
-def summary(n: dict) -> tuple[str, str] | None:
+def _summary_en(done: int, skipped: int, failed: int, title: str) -> tuple[str, str]:
+    def v(k: int) -> str:
+        return f"{k} video" + ("" if k == 1 else "s")
+
+    if done:
+        head = f"{v(done)} downloaded"
+    else:
+        head = f"{v(failed)} failed" if failed else "No new videos"
+    bits = [title] if done == 1 else []
+    if skipped:
+        bits.append(f"{v(skipped)} downloaded before, skipped")
+    if failed:
+        bits.append(f"{v(failed)} failed, open the app to retry" if done else "Open the app to see why and retry")
+    return head, "\n".join(b for b in bits if b) or "Click to open the app"
+
+
+def summary(n: dict, lang: str = "vi") -> tuple[str, str] | None:
     """(title, text) for a finished queue: {"done", "skipped", "failed", "title"}."""
     done, skipped, failed = n.get("done", 0), n.get("skipped", 0), n.get("failed", 0)
     if not done and not skipped and not failed:
         return None
+    if lang == "en":
+        return _summary_en(done, skipped, failed, " ".join((n.get("title") or "").split())[:120])
     if done:
         head = f"Đã tải xong {done} video"
     else:

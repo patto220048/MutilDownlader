@@ -48,6 +48,7 @@ DEFAULT_SETTINGS = {
     "douyin_per_minute": 18,
     "skip_downloaded": True,
     "watch_clipboard": True,
+    "lang": "vi",                 # interface: vi | en
     "notify_done": True,          # Windows notification when the queue is empty and the app is not in front
     "dl_view": "grid",  # download list: grid | list | compact
     "dl_size": "m",  # s | m | l

@@ -29,6 +29,7 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 - Hàng đợi: tạm dừng, tiếp tục (tải nối tiếp phần đã có), huỷ. Tắt app giữa chừng thì lần mở sau tự chạy tiếp.
 - Bỏ qua link đã tải (theo mã video). Tab Lịch sử có tìm kiếm, mở file, tải lại.
 - Chất lượng: Tốt nhất / 1080p / 720p / MP3. Douyin ưu tiên H.264 để mở được trên mọi máy.
+- Ngôn ngữ: Cài đặt → Giao diện → Tiếng Việt / English, đổi ngay không cần mở lại app. Bản dịch nằm ở `ui/en.js` (mỗi dòng: câu tiếng Việt ⇒ câu tiếng Anh), thêm chữ mới vào giao diện thì thêm một dòng ở đó. Tin Telegram, phân tích AI và kịch bản vẫn bằng tiếng Việt.
 - Cài đặt: thư mục lưu, mẫu tên file `{author} {title} {id} {date} {platform}`, số video tải cùng lúc, giới hạn Douyin (video/phút), cookie trình duyệt, proxy, đường dẫn ffmpeg.
 
 ## Săn viral TikTok (tab ★ Săn viral)

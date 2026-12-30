@@ -262,6 +262,8 @@
   <section id="tab-set" class="tab">
     <nav id="setNav" class="setnav" aria-label="Mục cài đặt"></nav>
     <form id="settings" class="card form" onsubmit="return false">
+      <h3>Giao diện</h3>
+      <label>Ngôn ngữ · Language<select class="input" name="lang"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label>
       <h3>Lưu file</h3>
       <label>Thư mục lưu<div class="row"><input class="input grow" name="out_dir"><button class="btn ghost sm" type="button" id="pickDir">Chọn…</button></div></label>
       <label>Mẫu tên file <small>{author} {title} {id} {date} {platform}</small><input class="input" name="filename_template"></label>
@@ -381,6 +383,8 @@
 </main>
 
 <div id="toast" class="toast" hidden></div>
+<script src="en.js"></script>
+<script src="lang.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

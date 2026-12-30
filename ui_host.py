@@ -74,7 +74,7 @@ class Api:
 
     def _queue_done(self, n: dict) -> None:
         from core import notify_win
-        msg = notify_win.summary(n)
+        msg = notify_win.summary(n, self._mgr.settings.get("lang", "vi"))
         if msg and self._window is not None and self._mgr.settings.get("notify_done", True):
             notify_win.show(self._window.native, *msg)
 

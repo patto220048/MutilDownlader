@@ -81,7 +81,7 @@ function renderList() {
   $("#lList").innerHTML = rows.map(v => `<label class="lrow ${L.sel.has(v.url) ? "sel" : ""}" data-u="${esc(v.url)}">
       <input type="checkbox" ${L.sel.has(v.url) ? "checked" : ""}>${v.thumb ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(v.thumb)}">` : `<span class="ph"></span>`}
       <span class="lt">${esc(v.title)}${v.done ? ` <span class="badge">đã tải</span>` : ""}</span>
-      <span class="ln">${v.views != null ? num(v.views) + " view" : ""}</span><span class="ln">${v.ts ? new Date(v.ts * 1000).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "2-digit" }) : ""}</span><span class="ln">${dur(v.duration)}</span></label>`).join("")
+      <span class="ln">${v.views != null ? num(v.views) + " view" : ""}</span><span class="ln">${v.ts ? new Date(v.ts * 1000).toLocaleDateString(Lang.locale, { day: "2-digit", month: "2-digit", year: "2-digit" }) : ""}</span><span class="ln">${dur(v.duration)}</span></label>`).join("")
     || `<div class="muted" style="padding:10px">Không có video nào khớp bộ lọc.</div>`;
   updList(rows.length);
 }
@@ -247,7 +247,7 @@ function renderJob(j) {
 function dayName(ts) {
   const d = new Date(ts * 1000), t = new Date(); d.setHours(0, 0, 0, 0); t.setHours(0, 0, 0, 0);
   const n = Math.round((t - d) / 864e5);
-  return n <= 0 ? "Hôm nay" : n === 1 ? "Hôm qua" : d.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+  return n <= 0 ? "Hôm nay" : n === 1 ? "Hôm qua" : d.toLocaleDateString(Lang.locale, { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 /** One heading per day in front of that day's cards. */
@@ -354,7 +354,7 @@ const UF = { dl: "*", hist: "*" }, USE = { "*": "Mọi tình trạng", new: "Ch�
 const usedAt = x => (x.media_id && S.used[x.platform + "/" + x.media_id]) || 0;
 const useOf = x => (usedAt(x) ? "used" : capIn(x).length ? "cap" : "new");
 const inUse = (k, x) => UF[k] === "*" || useOf(x) === UF[k];
-const usedTag = x => (usedAt(x) ? `<span class="tag utag" title="Đánh dấu ngày ${new Date(usedAt(x) * 1000).toLocaleDateString("vi-VN")}">${I.check}Đã dùng</span>` : "");
+const usedTag = x => (usedAt(x) ? `<span class="tag utag" title="Đánh dấu ngày ${new Date(usedAt(x) * 1000).toLocaleDateString(Lang.locale)}">${I.check}Đã dùng</span>` : "");
 const useBtn = x => `<button class="ic${usedAt(x) ? " on" : ""}" data-a="use" title="${usedAt(x) ? "Bỏ đánh dấu Đã dùng" : "Đánh dấu Đã dùng"}">${I.check}</button>`;
 function drawUseF(k, rows) {
   const n = { "*": rows.length, new: 0, cap: 0, used: 0 }; rows.forEach(x => n[useOf(x)]++);
@@ -700,7 +700,7 @@ function histCard(h) {
   el.innerHTML = `${pick(["hist", h.platform + "/" + h.media_id])}${thumbHtml(h.thumb, label, file, h.platform + "/" + h.media_id, h.finished)}
     <div class="meta"><div class="title" title="${esc(h.title || h.url)}">${esc(cleanTitle(h.title) || h.url)}</div>
       <div class="sub"><span class="tag ${esc(h.platform)}">${esc(label)}</span>
-      <span title="${esc(at.toLocaleString("vi-VN"))}">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>${gone ? `<span class="st lost" title="File không còn ở chỗ cũ: ${esc(h.files[0])}">Mất file</span>` : ""}${projTag(h)}<span class="note url">${esc(h.url)}</span></div></div>
+      <span title="${esc(at.toLocaleString(Lang.locale))}">${at.toLocaleTimeString(Lang.locale, { hour: "2-digit", minute: "2-digit" })}</span>${gone ? `<span class="st lost" title="File không còn ở chỗ cũ: ${esc(h.files[0])}">Mất file</span>` : ""}${projTag(h)}<span class="note url">${esc(h.url)}</span></div></div>
     <div class="acts">
       ${file ? `<button class="ic" data-a="open" title="Mở bằng trình phát của máy">${I.play}</button><button class="ic" data-a="reveal" title="Mở thư mục chứa">${I.folder}</button>` : ""}
       ${useBtn(h)}
@@ -748,8 +748,8 @@ function fillSettings(s) {
   const env = new Set(s._env || []);
   for (const el of form.elements) {
     if (!el.name || !(el.name in s)) continue;
-    if (env.has(el.name)) { el.value = ""; el.placeholder = "✓ đang lấy từ file .env"; continue; }
-    if ((el.placeholder || "").startsWith("✓ đang lấy")) el.placeholder = "";
+    if (env.has(el.name)) { el.value = ""; el.placeholder = "✓ đang lấy từ file .env"; el.dataset.env = 1; continue; }
+    if (el.dataset.env) { el.placeholder = ""; delete el.dataset.env; }
     if (el.type === "checkbox") el.checked = !!s[el.name]; else el.value = s[el.name];
   }
   renderRegionChips();
@@ -768,6 +768,11 @@ function renderRegionChips() {
 form.viral_region.addEventListener("change", () => {
   form.viral_regions_extra.value = form.viral_regions_extra.value.split(",").filter(c => c && c !== form.viral_region.value).join(",");
   renderRegionChips();
+});
+form.lang.addEventListener("change", () => {  // at once, without the Save button
+  const lang = form.lang.value;
+  Lang.set(lang); layoutJobs();
+  call("save_settings", { lang }).then(r => (S.settings = r.settings));
 });
 function readSettings() {
   const v = {};
@@ -876,6 +881,7 @@ async function boot() {
   if (booted) return; booted = true;
   const d = await call("init");
   S.settings = d.settings; S.labels = d.platforms; S.native = d.native_window;
+  Lang.set(d.settings.lang);
   const v = d.version;
   $("#ver").textContent = `v${v.version}` + (v.build ? ` · bản ${v.build}\n${v.when}` : " · chạy từ code");
   $("#ver").title = v.build ? `Build lúc ${v.when}, commit ${v.commit}${v.build.endsWith("+") ? " + thay đổi chưa commit" : ""}` : "";
@@ -898,7 +904,7 @@ function ageText(h) {
   if (h < 1) return "vừa đăng"; if (h < 24) return Math.floor(h) + " giờ trước";
   const d = Math.floor(h / 24); return d < 30 ? d + " ngày trước" : d < 365 ? Math.floor(d / 30) + " tháng trước" : Math.floor(d / 365) + " năm trước";
 }
-const hm = ts => new Date(ts * 1000).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+const hm = ts => new Date(ts * 1000).toLocaleString(Lang.locale, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 const scoreCls = x => x >= 95 ? "s85" : x >= 85 ? "s70" : "";
 const TREND = { up: I.up, down: I.fall, flat: "", "": "" };
 
@@ -984,7 +990,7 @@ function cardHtml(v) {
 function renderGrid(appended) {
   if (appended) $("#vGrid").insertAdjacentHTML("beforeend", appended.map(cardHtml).join(""));
   else $("#vGrid").innerHTML = V.rows.map(cardHtml).join("");
-  $("#vMeta").textContent = `Hiện ${num(V.rows.length)} / ${V.total.toLocaleString("vi-VN")} video`;
+  $("#vMeta").textContent = `Hiện ${num(V.rows.length)} / ${V.total.toLocaleString(Lang.locale)} video`;
   $("#vMore").hidden = V.rows.length >= V.total;
   updateSel();
 }
@@ -1090,7 +1096,7 @@ function chartSvg(snaps) {
   const d = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + "," + y(p.views).toFixed(1)).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
     <path d="${d}" fill="none" stroke="var(--accent2)" stroke-width="2"/>
-    ${pts.map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.views).toFixed(1)}" r="2.5" fill="var(--accent2)"><title>${hm(p.t)}: ${p.views.toLocaleString("vi-VN")} view</title></circle>`).join("")}
+    ${pts.map(p => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.views).toFixed(1)}" r="2.5" fill="var(--accent2)"><title>${hm(p.t)}: ${p.views.toLocaleString(Lang.locale)} view</title></circle>`).join("")}
     <text x="${P}" y="${H - 6}">${hm(t0)}</text><text x="${W - P}" y="${H - 6}" text-anchor="end">${hm(t1)}</text>
     <text x="4" y="14">${num(v1)}</text><text x="4" y="${H - 24}">${num(v0)}</text></svg>`;
 }
@@ -1437,14 +1443,14 @@ async function refreshViralSettings() {
   const o = await call("v_overview"); if (!o.ok) return;
   const t = o.task;
   $("#taskBtn").hidden = !t.supported;
-  $("#taskBtn").textContent = t.enabled ? "Tắt" : "Bật";
+  $("#taskBtn").textContent = t.enabled ? "Tắt" : "Bật"; $("#taskBtn").dataset.on = t.enabled ? "1" : "";
   $("#taskState").innerHTML = t.supported
     ? `Thu thập cả khi app đã tắt (task Windows “MutilDownlader Viral”): <b>${t.enabled ? "đang bật" : "tắt"}</b>.`
     : "Thu thập khi app đã tắt: chỉ có ở bản exe.";
   if (t.old_tvv) $("#taskState").innerHTML += ` <span style="color:var(--warn)">Task cũ TikTokViralCollector vẫn đang bật.</span>`;
 }
 $("#taskBtn").onclick = async () => {
-  const on = $("#taskBtn").textContent === "Bật";
+  const on = !$("#taskBtn").dataset.on;
   const r = await call("v_task", on); toast(r.ok ? (on ? "Đã tạo task Windows" : "Đã xoá task Windows") : "Lỗi: " + r.error, 4000);
   refreshViralSettings();
 };
@@ -1466,7 +1472,7 @@ function renderView() {
 }
 
 const vsBadge = (x, basis) => x == null ? "–" : `<span class="vs ${x >= 2 ? "hot" : x >= 1 ? "ok" : x < 0.5 ? "low" : ""}" title="so với mức thường của kênh (${esc(basis)})">×${x >= 10 ? Math.round(x) : x.toFixed(1)}${x >= 2 ? " " + I.flame : ""}</span>`;
-const dt = ts => ts ? new Date(ts * 1000).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+const dt = ts => ts ? new Date(ts * 1000).toLocaleString(Lang.locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
 const MY = { cur: "" };
 async function renderMyList() {
   const r = await call("my_overview");
