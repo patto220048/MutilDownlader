@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS history (
 CREATE TABLE IF NOT EXISTS used (  -- apart from history: downloading again or clearing the history keeps the mark
   platform TEXT, media_id TEXT, ts REAL, PRIMARY KEY (platform, media_id)
 );
+CREATE TABLE IF NOT EXISTS dims (path TEXT PRIMARY KEY, mtime REAL, w INTEGER, h INTEGER);  -- frame size of a file
 """
 
 
@@ -307,6 +308,13 @@ class Store:
 
     def history_ids(self, platform: str) -> set[str]:
         return {r["media_id"] for r in self._all("SELECT media_id FROM history WHERE platform=?", (platform,))}
+
+    def dims(self, path: str, mtime: float) -> tuple[int, int] | None:
+        r = self._all("SELECT w, h FROM dims WHERE path=? AND mtime=?", (path, mtime))
+        return (r[0]["w"], r[0]["h"]) if r else None
+
+    def set_dims(self, path: str, mtime: float, w: int, h: int) -> None:
+        self._exec("INSERT OR REPLACE INTO dims VALUES (?,?,?,?)", (path, mtime, w, h))
 
     def used(self) -> list[dict]:
         return self._all("SELECT platform, media_id, ts FROM used")

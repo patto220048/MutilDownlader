@@ -316,6 +316,10 @@ class Api:
         p = self._mgr.thumb_file(platform, media_id)
         return thumbs.data_uri(p) if p else ""
 
+    def frame_size(self, path: str) -> list:
+        """[width, height] of a downloaded file, [] when it has no picture."""
+        return list(self._mgr.frame_size(path) or [])
+
     def redownload(self, url: str):
         self._mgr.add([url], force=True)
 

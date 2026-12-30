@@ -111,6 +111,7 @@ class JobManager:
         self._changed: dict[int, int] = {}
         self._removed: dict[int, int] = {}
         self._idle = threading.Condition()
+        self._probing = threading.Semaphore(3)  # a screen full of cards must not start 30 ffmpeg at once
         self.on_done = None  # called with the counts below once the queue has run empty
         self._batch: dict = {}
         self.apply_settings(self.store.settings())
@@ -336,6 +337,28 @@ class JobManager:
             url, files = j.thumb, j.files
         return thumbs.ensure(self.store.path.parent / "thumbs", platform, media_id, url, files,
                              find_ffmpeg(self.settings.get("ffmpeg_path", "")))
+
+    def frame_size(self, path: str) -> tuple[int, int] | None:
+        """(width, height) measured from the file itself, once per file. None for sound or a missing file."""
+        from .capcut import probe
+        from engines.base import find_ffmpeg
+
+        try:
+            mtime = os.path.getmtime(path)
+        except (OSError, TypeError):
+            return None
+        known = self.store.dims(path, mtime)
+        if known:
+            return known
+        ffmpeg = find_ffmpeg(self.settings.get("ffmpeg_path", ""))
+        if not ffmpeg:
+            return None
+        with self._probing:
+            i = probe(Path(path), ffmpeg)
+        if not (i["w"] and i["h"]):
+            return None
+        self.store.set_dims(path, mtime, i["w"], i["h"])
+        return i["w"], i["h"]
 
     def save_missing_thumbs(self) -> None:
         """Older downloads, one by one: their links are still dying and their files may be deleted later."""

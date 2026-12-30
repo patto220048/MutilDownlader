@@ -180,13 +180,29 @@ const seen = new IntersectionObserver(es => es.forEach(async e => {
   const uri = await saved.get(k);
   if (uri) img.src = uri; else { saved.delete(k); if (img.dataset.url) img.src = img.dataset.url; else img.remove(); }
 }), { rootMargin: "300px" });
-const watchThumbs = el => $$("img[data-k]", el).forEach(i => seen.observe(i));
+const watchThumbs = el => { $$("img[data-k]", el).forEach(i => seen.observe(i)); $$(".thumb[data-f]", el).forEach(t => seenRes.observe(t)); };
+
+// Resolution badge: measured from the file once its card scrolls into view.
+const sizes = new Map();  // "file|download" -> [w, h], [] = none
+function resName(w, h) {
+  const p = Math.max(Math.min(w, h), w > h ? Math.round(w * 9 / 16) : 0);  // 1920x800 films count as 1080p
+  return p >= 4320 ? "8K" : p >= 2160 ? "4K" : p + "p";
+}
+const seenRes = new IntersectionObserver(es => es.forEach(async e => {
+  if (!e.isIntersecting) return;
+  const t = e.target, f = t.dataset.f, k = f + "|" + t.dataset.ver; seenRes.unobserve(t);
+  if (!sizes.has(k)) sizes.set(k, call("frame_size", f).then(r => (Array.isArray(r) ? r : []), () => []));
+  const [w, h] = await sizes.get(k);
+  if (!w) { sizes.delete(k); return; }
+  if ($(".res", t)) return;
+  const b = document.createElement("b"); b.className = "res"; b.textContent = resName(w, h); b.title = `${w} × ${h}`; t.append(b);
+}), { rootMargin: "300px" });
 
 /** Card picture: the platform's first letter stays behind it in case there is no picture. */
-function thumbHtml(thumb, label, file, key) {
+function thumbHtml(thumb, label, file, key, ver) {
   const src = key ? `data-k="${esc(key)}" data-url="${esc(thumb)}"` : `src="${esc(thumb)}"`;
   const img = thumb || key ? `<img referrerpolicy="no-referrer" ${src} onload="this.classList.toggle('wide',this.naturalWidth>this.naturalHeight)" onerror="this.remove()">` : "";
-  return `<div class="thumb"${file ? ` data-a="view" title="Bấm để xem ngay trong app"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">${I.play}</i>` : ""}</div>`;
+  return `<div class="thumb"${file ? ` data-a="view" data-f="${esc(file)}" data-ver="${ver}" title="Bấm để xem ngay trong app"` : ""}><span>${esc(label[0] || "?")}</span>${img}${file ? `<i class="play">${I.play}</i>` : ""}</div>`;
 }
 const jobState = j => (STATUS[j.status] || j.status) + (j.status === "running" && j.total ? ` ${Math.round(j.pct)}%` : "");
 
@@ -202,7 +218,7 @@ function jobHtml(j) {
   else if (file) acts.push(`<button class="ic" data-a="open" title="Mở bằng trình phát của máy">${I.play}</button>`, `<button class="ic" data-a="reveal" title="Mở thư mục chứa">${I.folder}</button>`);
   if (finished && j.media_id) acts.push(useBtn(j));
   if (!ACTIVE.has(j.status)) acts.push(`<button class="ic" data-a="remove" title="Xoá khỏi danh sách (không xoá file)">${I.trash}</button>`);
-  return `${pick(["dl", String(j.id)])}${thumbHtml(j.thumb, label, gone ? "" : file, finished && j.media_id ? j.platform + "/" + j.media_id : "")}
+  return `${pick(["dl", String(j.id)])}${thumbHtml(j.thumb, label, gone ? "" : file, finished && j.media_id ? j.platform + "/" + j.media_id : "", j.id)}
   <div class="meta">
     <div class="title" title="${esc(j.title || j.url)}">${esc(cleanTitle(j.title) || j.url)}</div>
     <div class="sub"><span class="tag ${esc(j.platform)}">${esc(label)}</span>${finished && gone ? `<span class="st lost" title="File không còn ở chỗ cũ: ${esc(file)}">Mất file</span>` : `<span class="st ${j.status}">${jobState(j)}</span>`}${projTag(j)}<span class="note">${esc(jobNote(j))}</span></div>
@@ -681,7 +697,7 @@ function histCard(h) {
   const label = S.labels[h.platform] || h.platform, gone = isGone(h), file = gone ? "" : h.files[0], el = document.createElement("div");
   const at = new Date(h.finished * 1000);
   el.className = "job done" + (usedAt(h) ? " isused" : ""); el._h = h;
-  el.innerHTML = `${pick(["hist", h.platform + "/" + h.media_id])}${thumbHtml(h.thumb, label, file, h.platform + "/" + h.media_id)}
+  el.innerHTML = `${pick(["hist", h.platform + "/" + h.media_id])}${thumbHtml(h.thumb, label, file, h.platform + "/" + h.media_id, h.finished)}
     <div class="meta"><div class="title" title="${esc(h.title || h.url)}">${esc(cleanTitle(h.title) || h.url)}</div>
       <div class="sub"><span class="tag ${esc(h.platform)}">${esc(label)}</span>
       <span title="${esc(at.toLocaleString("vi-VN"))}">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>${gone ? `<span class="st lost" title="File không còn ở chỗ cũ: ${esc(h.files[0])}">Mất file</span>` : ""}${projTag(h)}<span class="note url">${esc(h.url)}</span></div></div>
