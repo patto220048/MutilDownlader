@@ -69,8 +69,8 @@
         <button class="btn primary" id="btnAdd"><svg class="i"><use href="#i-down"/></svg>Tải xuống</button>
       </div>
       <div class="warn" id="warnJs" hidden>YouTube: chưa có JS runtime (deno, hoặc Node.js ≥ 22). Một số định dạng có thể thiếu hoặc bị lỗi 403. Cài <code>deno</code> hoặc nâng Node.js rồi mở lại app.</div>
-      <div class="warn" id="warnFfmpeg" hidden>Chưa có ffmpeg: YouTube chỉ tải được bản ≤720p gộp sẵn, MP3 sẽ là M4A. Đặt <code>ffmpeg.exe</code> cạnh app hoặc chỉ đường dẫn trong Cài đặt.</div>
     </div>
+    <div class="ffbox" data-ff hidden></div>
 
     <div class="card" id="listCard" hidden>
       <div class="row"><b class="grow" id="lTitle">Danh sách video</b>
@@ -373,6 +373,7 @@
       </div>
       <h3>Công cụ</h3>
       <label>Đường dẫn ffmpeg.exe <small id="ffState"></small><input class="input" name="ffmpeg_path" placeholder="Để trống = tự tìm"></label>
+      <div class="ffbox" data-ff hidden></div>
       <div class="row"><span class="muted">yt-dlp: <b id="ytv">…</b></span><button class="btn ghost sm" type="button" id="btnUpd">Cập nhật yt-dlp</button><span id="updMsg" class="muted"></span></div>
       <div class="row end savebar"><span id="saved" class="muted"></span><button class="btn primary" id="btnSave">Lưu cài đặt</button></div>
     </form>

@@ -77,10 +77,9 @@ def render_name(template: str, *, platform: str, author: str, title: str, media_
 
 
 def find_ffmpeg(custom: str = "") -> str | None:
-    for cand in (custom, str(app_dir() / "ffmpeg" / "ffmpeg.exe"), str(app_dir() / "ffmpeg.exe")):
-        if cand and Path(cand).is_file():
-            return cand
-    return shutil.which("ffmpeg")
+    from core import ffmpeg
+
+    return ffmpeg.find(custom)
 
 
 _JS_CACHE: dict = {}

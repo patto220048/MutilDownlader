@@ -51,6 +51,8 @@ class Api:
         self._window = None  # set when running in pywebview
         self._last_clip = ""
         self._import: dict = {"running": False}
+        from core.ffmpeg import Installer
+        self._ff = Installer(on_ready=self._ffmpeg_ready)
         from viral.collect import Scheduler
         self._ai: dict = {}
         self._sched = Scheduler(self._mgr.store.settings)
@@ -65,7 +67,7 @@ class Api:
             "snapshot": self._mgr.snapshot(),
             "platforms": PLATFORM_LABEL,
             "version": version.info(),
-            "ffmpeg": bool(find_ffmpeg(s.get("ffmpeg_path", ""))),
+            "ffmpeg": self.ffmpeg_state(),
             "js_runtime": bool(find_js_runtime()),
             "native_window": self._window is not None,
         }
@@ -291,7 +293,26 @@ class Api:
     def save_settings(self, values: dict) -> dict:
         s = self._mgr.store.save_settings(values or {})
         self._mgr.apply_settings(s)
-        return {"settings": s, "ffmpeg": bool(find_ffmpeg(s.get("ffmpeg_path", "")))}
+        return {"settings": s, "ffmpeg": self.ffmpeg_state()}
+
+    # ---- ffmpeg: found on the PC, or installed by the button
+    def ffmpeg_state(self) -> dict:
+        from core import ffmpeg
+        path = ffmpeg.find(self._mgr.settings.get("ffmpeg_path", ""), fresh=True)
+        return {**self._ff.state, "path": path or "", "version": ffmpeg.VERSION, "size": ffmpeg.SIZE}
+
+    def ffmpeg_install(self) -> dict:
+        self._ff.start()
+        return dict(self._ff.state)
+
+    def ffmpeg_cancel(self) -> None:
+        self._ff.cancel()
+
+    def ffmpeg_progress(self) -> dict:
+        return dict(self._ff.state)
+
+    def _ffmpeg_ready(self) -> None:
+        threading.Thread(target=self._mgr.save_missing_thumbs, daemon=True).start()
 
     def update_ytdlp(self) -> str:
         from engines import ytdlp_engine

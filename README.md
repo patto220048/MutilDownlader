@@ -61,7 +61,7 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 
 ## Lưu ý
 - **YouTube** cần JS runtime: `deno`, hoặc **Node.js ≥ 22** (Node 20 không được yt-dlp hỗ trợ). Có thể đặt `deno.exe` hoặc `qjs.exe` cạnh file exe. Thiếu thì app hiện cảnh báo, và một số định dạng có thể thiếu hoặc lỗi 403.
-- **ffmpeg**: cần cho 1080p trở lên trên YouTube và để xuất MP3. App tự tìm trong PATH, cạnh exe, hoặc theo đường dẫn trong Cài đặt.
+- **ffmpeg**: cần cho 1080p trở lên trên YouTube và để xuất MP3. App tự quét khi mở (đường dẫn trong Cài đặt, cạnh exe, PATH, winget, scoop, chocolatey, `C:\ffmpeg`). Máy chưa có thì hiện nút **Tải FFmpeg**: app tải đúng một bản cố định (kiểm mã SHA-256) vào `%LOCALAPPDATA%\MutilDownlader\ffmpeg`.
 - **Instagram** thường bắt đăng nhập: chọn "Cookie trình duyệt" là trình duyệt bạn đã đăng nhập Instagram.
 - Dữ liệu (cài đặt, hàng đợi, lịch sử) lưu ở `%LOCALAPPDATA%\MutilDownlader\data.db`.
 - Chỉ tải nội dung bạn có quyền sử dụng.

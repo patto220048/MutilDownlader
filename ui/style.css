@@ -66,6 +66,13 @@ textarea:focus, .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3p
 .seg button.on { background: var(--line); color: var(--text); font-weight: 600; }
 .chk { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); cursor: pointer; }
 .chk input { accent-color: var(--accent); }
+.ffbox { margin-top: 12px; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius); background: color-mix(in srgb, var(--hot) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--hot) 38%, var(--line)); }
+.ffbox[hidden] { display: none; }
+.ffbox .grow { flex: 1; min-width: 0; }
+.ffbox b { display: block; }
+.ffbox span { color: var(--muted); font-size: 12.5px; }
+.ffbox em { font-style: normal; }
+.ffbox .btn { flex: none; white-space: nowrap; }
 .warn { margin-top: 10px; font-size: 12.5px; color: var(--warn); }
 
 .clip { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent2) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent2) 40%, var(--line)); }

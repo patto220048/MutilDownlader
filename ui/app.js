@@ -777,10 +777,44 @@ function readSettings() {
   }
   return v;
 }
-function setFfmpeg(ok) {
-  $("#warnFfmpeg").hidden = ok;
-  $("#ffState").textContent = ok ? "✓ đã tìm thấy" : "✗ chưa có";
+// ffmpeg: looked for at start and each time the window comes back; the button installs it when there is none
+let FF = {}, ffTimer = null;
+function setFfmpeg(f) {
+  const had = FF.path; FF = f;
+  $("#ffState").textContent = f.path ? "✓ đã tìm thấy: " + f.path : "✗ chưa có";
+  drawFfmpeg();
+  if (f.running) followFfmpeg();
+  if (f.path && had === "") {  // it has just appeared: the cards can show their resolution now
+    $$(".thumb[data-f]").forEach(t => seenRes.observe(t));
+    toast("FFmpeg đã sẵn sàng", 3000);
+  }
 }
+function drawFfmpeg() {
+  const mb = n => Math.round(n / 1048576) + " MB";
+  const html = FF.running
+    ? `<div class="grow"><b>${esc(FF.msg || "Đang tải")} FFmpeg…</b><span>${FF.msg === "Đang tải" ? `${mb(FF.done)} / ${mb(FF.total)}${FF.speed ? " · " + fmtBytes(FF.speed) + "/s" : ""}` : "Sắp xong"}</span>
+        <div class="bar"><i style="width:${Math.min(100, FF.done * 100 / (FF.total || 1))}%"></i></div></div><button class="btn ghost sm" type="button" data-ffa="cancel">Huỷ</button>`
+    : `<div class="grow"><b>Máy chưa có FFmpeg</b><span>${FF.error ? `<em class="warn-text">${esc(FF.error)}</em>` : "Cần để tải YouTube từ 1080p, xuất MP3, hiện độ phân giải và đưa vào CapCut."}</span></div>
+      <button class="btn primary sm" type="button" data-ffa="install">${I.down}${FF.error ? "Thử lại" : `Tải FFmpeg (${mb(FF.size || 0)})`}</button>`;
+  $$("[data-ff]").forEach(b => { b.hidden = !!FF.path && !FF.running; b.innerHTML = html; });
+}
+function followFfmpeg() {
+  clearTimeout(ffTimer);
+  ffTimer = setTimeout(async () => {
+    const p = await call("ffmpeg_progress");
+    if (!p.running) return setFfmpeg(await call("ffmpeg_state"));
+    Object.assign(FF, p); drawFfmpeg(); followFfmpeg();
+  }, 500);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-ffa]"); if (!b) return;
+  b.disabled = true;
+  if (b.dataset.ffa === "cancel") return call("ffmpeg_cancel");
+  Object.assign(FF, await call("ffmpeg_install")); drawFfmpeg(); followFfmpeg();
+});
+window.addEventListener("focus", async () => {
+  if (FF.path === "" && !FF.running) { const f = await call("ffmpeg_state"); if (f.path || f.running) setFfmpeg(f); }
+});
 $("#btnSave").onclick = async () => {
   const r = await call("save_settings", readSettings());
   S.settings = r.settings; setFfmpeg(r.ffmpeg); fillSettings(r.settings); tgStateText();
