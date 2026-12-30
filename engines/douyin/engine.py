@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
-
+import os
 import time
+from pathlib import Path
 
 from core import downloader, http
-from core.errors import Blocked, NetworkError
+from core.errors import Blocked, NetworkError, NotFound
 from core.ratelimit import Throttle
 from engines.base import render_name
 
@@ -31,6 +32,38 @@ def _pick_quality(qualities: list[dict], quality: str, prefer_h264: bool) -> dic
         h264 = [q for q in same if q["codec"] == "H.264"]
         same = h264 or same
     return max(same, key=lambda q: (q["data_size"], q["bit_rate"]))
+
+
+# Not among the listed qualities: the file as its author uploaded it, 5-14 times the bitrate for recent posts.
+# For older posts the same address gives an ordinary copy, so it only counts when clearly bigger.
+ORIGINAL = "https://aweme.snssdk.com/aweme/v1/play/?video_id={}&ratio=default&line=0"
+
+
+def _original(uri: str, listed: int, headers: dict) -> tuple[str, int] | None:
+    """(address, bytes) of the uploaded file when it beats the best listed version."""
+    if not uri or uri.startswith("http"):
+        return None
+    url = ORIGINAL.format(uri)
+    try:
+        with http.open_stream(url, {**headers, "Range": "bytes=0-1"}, timeout=12) as r:
+            size = int((r.headers.get("Content-Range") or "").rpartition("/")[2] or 0)
+            kind = r.headers.get("Content-Type") or ""
+    except (OSError, ValueError):  # URLError is an OSError
+        return None
+    return (url, size) if kind.startswith("video/") and size > listed * 1.2 else None
+
+
+def _save_original(url: str, size: int, dest: Path, headers: dict, ctx) -> Path:
+    """Downloads next to dest under its own name: a half-finished file is never continued with another version,
+    and a copy already there (maybe used in a CapCut project) is kept."""
+    better = dest.with_name(f"{dest.stem} (gốc){dest.suffix}")
+    for p in (dest, better):
+        if p.exists() and p.stat().st_size == size:
+            return p
+    got = downloader.download(url, dest.with_name(f"{dest.stem}.goc{dest.suffix}"), headers, ctx)
+    final = better if dest.exists() else dest
+    os.replace(got, final)
+    return final
 
 
 def _fetch_with_backoff(aweme_id: str, ctx) -> tuple[dict, str]:
@@ -93,8 +126,18 @@ def run(url: str, ctx) -> dict:
                     img["live_video_url"], album / f"{img['index']:02d}_live.mp4", headers, ctx)))
     else:
         q = _pick_quality(info["qualities"], s["quality"], s.get("prefer_h264", True))
-        urls = (q["backup_urls"] if q else None) or info["video_backup_urls"] or [info["video_url"]]
-        ctx.status(f"Đang tải {q['label'] if q else 'video'}…")
-        files.append(str(downloader.download(urls, out / f"{base}.mp4", headers, ctx)))
+        dest, best = out / f"{base}.mp4", None
+        if s["quality"] == "best" and s.get("douyin_original", True):
+            best = _original(info["video_uri"], q["data_size"] if q else 0, headers)
+        if best:
+            ctx.status(f"Đang tải bản gốc ({best[1] / 1e6:.0f} MB)…")
+            try:
+                files.append(str(_save_original(*best, dest, headers, ctx)))
+            except (NetworkError, NotFound):
+                pass  # the listed version below
+        if not files:
+            urls = (q["backup_urls"] if q else None) or info["video_backup_urls"] or [info["video_url"]]
+            ctx.status(f"Đang tải {q['label'] if q else 'video'}…")
+            files.append(str(downloader.download(urls, dest, headers, ctx)))
 
     return {"media_id": aweme_id, "title": title, "thumb": info.get("cover_url", ""), "files": files}

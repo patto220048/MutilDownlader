@@ -149,6 +149,8 @@ Mẫu tên file ⇒ File name pattern
 Tạo thư mục con theo nền tảng ⇒ Create a subfolder per platform
 Bỏ qua link đã tải trước đó ⇒ Skip links downloaded before
 Douyin: ưu tiên H.264 (mở được trên mọi máy) thay vì H.265 ⇒ Douyin: prefer H.264 (plays everywhere) over H.265
+Douyin: tải bản gốc người đăng tải lên khi chọn “Tốt nhất” (nét hơn hẳn, file nặng gấp 5–14 lần) ⇒ Douyin: with “Best”, get the original file as uploaded (much sharper, 5–14 times larger)
+Đang tải bản gốc ({} MB)… ⇒ Downloading the original ({} MB)…
 Tải ⇒ Download
 Số video tải cùng lúc ⇒ Videos downloaded at the same time
 Douyin: số video tối đa mỗi phút ⇒ Douyin: most videos per minute

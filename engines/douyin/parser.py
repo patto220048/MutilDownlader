@@ -157,6 +157,7 @@ def parse_aweme_detail(detail: dict, source_engine: str = "Evil0ctal Native ABog
         "desc": desc,
         "create_time": create_time,
         "duration_ms": int(video_raw.get("duration") or 0),
+        "video_uri": str(play_addr.get("uri") or ""),
         "author": author,
         "statistics": statistics,
         "music": music,

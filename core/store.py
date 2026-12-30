@@ -40,6 +40,7 @@ DEFAULT_SETTINGS = {
     "subfolder_per_platform": True,
     "filename_template": "{author} - {title} [{id}]",
     "prefer_h264": True,          # Douyin: pick H.264 over H.265 at the same size
+    "douyin_original": True,      # Douyin, quality "best": the file as uploaded when it is bigger
     "cookie_browser": "",         # "" | chrome | edge | firefox | brave | opera | coccoc
     "douyin_cookie": "",
     "tiktok_cookie": "",          # only for exact keyword search in the viral tab

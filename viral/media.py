@@ -15,6 +15,7 @@ from core.errors import Blocked, NeedLogin, NetworkError
 from core.store import data_dir
 
 PREVIEW_KEEP = 60
+PREVIEW_BYTES = 3 << 30
 _server = None
 _lock = threading.RLock()
 _fetching: dict[str, threading.Event] = {}
@@ -29,7 +30,13 @@ def preview_dir() -> Path:
 def _prune() -> None:
     files = sorted(preview_dir().glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
     busy = {c.part for c in list(_conversions.values())}
-    for p in files[PREVIEW_KEEP:] + [p for p in preview_dir().glob("c_*.part") if p not in busy]:
+    keep, used = 0, 0
+    for p in files[:PREVIEW_KEEP]:
+        used += p.stat().st_size
+        if keep and used > PREVIEW_BYTES:
+            break
+        keep += 1
+    for p in files[keep:] + [p for p in preview_dir().glob("c_*.part") if p not in busy]:
         try:
             p.unlink()
         except OSError:
@@ -217,19 +224,19 @@ def video_codec(path: Path, ffmpeg: str) -> str:
 
 
 class _Conversion:
-    """Small H.264 copy of a video the app window cannot decode (H.265). It can be watched while it is being made:
+    """H.264 copy (1080p at most) of a video the app window cannot decode (H.265). It can be watched while it is being made:
     ffmpeg writes a fragmented file that /live/ sends out as it grows; the finished copy can be sought in."""
 
     def __init__(self, path: Path, ffmpeg: str):
         self.key = _key(path)
-        self.out = preview_dir() / f"c_{self.key}.mp4"
+        self.out = preview_dir() / f"c_{self.key}_hd.mp4"
         self.part = preview_dir() / f"c_{self.key}.{secrets.token_hex(3)}.part"
         self.written, self.done = threading.Event(), threading.Event()
         self.error, self.stopped, self.proc = "", False, None
         self._cmd = lambda: [
             ffmpeg, "-v", "error", "-y", "-i", str(path), "-t", str(COPY_SECONDS), "-map", "0:v:0", "-map", "0:a:0?",
-            "-vf", "scale='if(gt(iw,ih),min(960,iw),min(540,iw))':-2", "-c:v", "libx264", "-preset", "superfast",
-            "-tune", "zerolatency", "-crf", "25", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+            "-vf", "scale='if(gt(iw,ih),min(1920,iw),min(1080,iw))':-2", "-c:v", "libx264", "-preset", "superfast",
+            "-tune", "zerolatency", "-crf", "21", "-maxrate", "12M", "-bufsize", "24M", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
             "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", str(self.part)]
         self._ffmpeg = ffmpeg
         threading.Thread(target=self._run, daemon=True).start()
@@ -274,7 +281,7 @@ _conversions: dict[str, _Conversion] = {}
 
 
 def converted(path: Path) -> Path | None:
-    out = preview_dir() / f"c_{_key(path)}.mp4"
+    out = preview_dir() / f"c_{_key(path)}_hd.mp4"
     if not out.exists():
         return None
     os.utime(out)
