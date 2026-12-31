@@ -5,6 +5,29 @@ Tải xuống ⇒ Downloads
 Săn viral ⇒ Viral finder
 Kênh tôi ⇒ My channels
 Lịch sử ⇒ History
+Cập nhật ⇒ Updates
+Kiểm tra bản mới ⇒ Check for updates
+Tự kiểm tra bản mới khi mở app (chỉ hỏi GitHub, không gửi thông tin của bạn) ⇒ Check for a new version when the app opens (only asks GitHub, sends nothing about you)
+Có bản mới: bản {} ⇒ New version available: build {}
+App tự đóng rồi mở lại. Video đang tải dở sẽ tải tiếp, dữ liệu giữ nguyên. ⇒ The app closes and opens again. Unfinished downloads continue and your data stays.
+App sẽ tự đóng rồi mở lại, đừng tắt máy. ⇒ The app will close and open again. Do not turn off the PC.
+Cập nhật ({}) ⇒ Update ({})
+Để sau ⇒ Later
+Đang mở lại app… ⇒ Restarting the app…
+Đang kiểm tra file… ⇒ Checking the file…
+Đang giải nén… ⇒ Unpacking…
+✓ Bạn đang dùng bản mới nhất ⇒ ✓ You have the latest version
+Đã cập nhật lên bản {} ⇒ Updated to build {}
+Chưa cập nhật được. {} ⇒ The update did not work. {}
+✗ {} ⇒ ✗ {}
+GitHub đang giới hạn số lần hỏi, thử lại sau một giờ. ⇒ GitHub is limiting requests, try again in an hour.
+GitHub trả lời lỗi {}. ⇒ GitHub answered with error {}.
+Không đọc được câu trả lời của GitHub. ⇒ GitHub's answer could not be read.
+App không ghi được vào thư mục đang cài. Hãy chuyển thư mục app sang chỗ khác (ví dụ ổ D) rồi thử lại. ⇒ The app cannot write to its own folder. Move the app folder somewhere else (for example drive D) and try again.
+Ổ đĩa không đủ chỗ trống để cập nhật, hãy dọn bớt rồi thử lại. ⇒ Not enough free disk space to update. Free some up and try again.
+File cập nhật không đúng cấu trúc. ⇒ The update file is not laid out as expected.
+App vẫn đang chạy ở cửa sổ khác hoặc đang thu thập viral. Đóng lại rồi thử lần nữa. ⇒ The app is still running in another window or collecting viral videos. Close it and try again.
+Không chép được bản mới, đã giữ bản cũ: {} ⇒ The new version could not be copied, the old one was kept: {}
 Thùng rác ⇒ Trash
 Khôi phục tất cả ⇒ Restore all
 Dọn sạch thùng rác ⇒ Empty trash

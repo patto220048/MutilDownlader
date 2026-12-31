@@ -76,6 +76,7 @@
       </div>
       <div class="warn" id="warnJs" hidden>YouTube: chưa có JS runtime (deno, hoặc Node.js ≥ 22). Một số định dạng có thể thiếu hoặc bị lỗi 403. Cài <code>deno</code> hoặc nâng Node.js rồi mở lại app.</div>
     </div>
+    <div class="ffbox upbox" data-up hidden></div>
     <div class="ffbox" data-ff hidden></div>
 
     <div class="card" id="listCard" hidden>
@@ -398,6 +399,10 @@
           <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
           <option value="claude-haiku-5-5">Claude Haiku 5.5 (rẻ nhất, để viết nháp)</option></select></label>
       </div>
+      <h3>Cập nhật</h3>
+      <div class="row"><span class="muted" id="upVer"></span><button class="btn ghost sm" type="button" id="upCheck">Kiểm tra bản mới</button><span id="upMsg" class="muted"></span></div>
+      <label class="chk"><input type="checkbox" name="update_check"> Tự kiểm tra bản mới khi mở app (chỉ hỏi GitHub, không gửi thông tin của bạn)</label>
+      <div class="ffbox upbox" data-up="set" hidden></div>
       <h3>Công cụ</h3>
       <label>Đường dẫn ffmpeg.exe <small id="ffState"></small><input class="input" name="ffmpeg_path" placeholder="Để trống = tự tìm"></label>
       <div class="ffbox" data-ff hidden></div>

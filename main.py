@@ -88,6 +88,9 @@ def run_import(path: str) -> int:
 
 
 def main() -> int:
+    if len(sys.argv) == 3 and sys.argv[1] == "--apply-update":  # started by the old version, see core/update.py
+        from core import update
+        return update.apply(sys.argv[2])
     ap = argparse.ArgumentParser(prog="MutilDownlader")
     ap.add_argument("--cli", dest="urls", nargs="+", help="tải ngay các link này rồi thoát")
     ap.add_argument("-o", "--out", help="thư mục lưu")

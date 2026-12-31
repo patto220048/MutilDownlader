@@ -76,6 +76,9 @@ textarea:focus, .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3p
 .chk { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); cursor: pointer; }
 .chk input { accent-color: var(--accent); }
 .ffbox { margin-top: 12px; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius); background: color-mix(in srgb, var(--hot) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--hot) 38%, var(--line)); }
+.upbox { background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+#tab-dl > .upbox { margin: 12px 0; }
+.upbox ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } .upbox li b { display: inline; }
 .ffbox[hidden] { display: none; }
 .ffbox .grow { flex: 1; min-width: 0; }
 .ffbox b { display: block; }

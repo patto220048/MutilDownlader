@@ -53,6 +53,8 @@ class Api:
         self._import: dict = {"running": False}
         from core.ffmpeg import Installer
         self._ff = Installer(on_ready=self._ffmpeg_ready)
+        from core.update import Updater
+        self._up = Updater(quit_app=self._quit)
         from viral.collect import Scheduler
         self._ai: dict = {}
         self._sched = Scheduler(self._mgr.store.settings)
@@ -60,13 +62,15 @@ class Api:
 
     # ---- startup / state
     def init(self) -> dict:
-        from core import version
+        from core import update, version
         s = self._mgr.store.settings()
         return {
             "settings": s,
             "snapshot": self._mgr.snapshot(),
             "platforms": PLATFORM_LABEL,
             "version": version.info(),
+            "updated": update.result(),
+            "can_update": update.supported(),
             "ffmpeg": self.ffmpeg_state(),
             "js_runtime": bool(find_js_runtime()),
             "native_window": self._window is not None,
@@ -385,6 +389,31 @@ class Api:
 
     def _ffmpeg_ready(self) -> None:
         threading.Thread(target=self._mgr.save_missing_thumbs, daemon=True).start()
+
+    # ---- new version of the app
+    def update_check(self, by_hand: bool = False) -> dict:
+        if not by_hand and not self._mgr.settings.get("update_check", True):
+            return {"new": None, "error": ""}
+        return {**self._up.check(), "skip": self._mgr.settings.get("update_skip") or 0}
+
+    def update_start(self) -> dict:
+        self._up.start()
+        return dict(self._up.state)
+
+    def update_cancel(self) -> None:
+        self._up.cancel()
+
+    def update_progress(self) -> dict:
+        return dict(self._up.state)
+
+    def _quit(self) -> None:
+        """Unfinished downloads go on by themselves at the next start."""
+        def now():
+            if self._window is not None:
+                threading.Timer(3, os._exit, (0,)).start()  # in case the window does not go
+                self._window.destroy()
+            os._exit(0)
+        threading.Timer(1, now).start()
 
     def update_ytdlp(self) -> str:
         from engines import ytdlp_engine
@@ -950,6 +979,8 @@ def start(browser: bool = False, port: int = 0) -> int:
     threading.Thread(target=mgr.save_missing_thumbs, daemon=True).start()
     from core import trash
     trash.expire_in_background(mgr)
+    from core import update
+    threading.Thread(target=update.cleanup, daemon=True).start()
     if not browser:
         try:
             import webview

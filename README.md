@@ -27,6 +27,7 @@ App Windows gọn nhẹ để tải video từ **Douyin, TikTok, YouTube, Instag
 - Video có file đã bị xoá hoặc dời đi được gắn nhãn “Mất file” và có nút tải lại.
 - **Thùng rác**: mục xoá khỏi danh sách tải, lịch sử hoặc sổ ý tưởng vào Thùng rác và khôi phục được (có nút Hoàn tác ngay sau khi xoá). Nút “Xoá cả file” (thanh chọn nhiều video, hoặc phím Delete khi xem trước) chuyển cả file vào thư mục ẩn `.mdl-trash` trong thư mục lưu. Tự xoá vĩnh viễn sau 30 ngày (Cài đặt → Lưu file: 7 / 30 / 90 ngày hoặc không tự dọn).
 - **Dung lượng**: thanh bên trái hiện chỗ trống của ổ lưu video (đỏ khi còn dưới 5 GB). Nút “Dọn” cho xem dung lượng của Thùng rác, bản xem trước và video đã tải, rồi xoá hai mục đầu nếu bạn chọn; video đã tải không bị đụng tới.
+- **Cập nhật**: bản exe hỏi GitHub Releases khi mở (tắt được trong Cài đặt → Cập nhật). Bấm Cập nhật thì app tải zip, đối chiếu SHA-256, đóng, thay `MutilDownlader.exe` và `_internal` rồi mở lại; lỗi giữa chừng thì trả lại bản cũ. App nhận ra bản mới qua tag `v<phiên bản>-b<số bản>` và file `…-win64.zip` của release.
 - Ảnh bìa được lưu vào `%LOCALAPPDATA%\MutilDownlader\thumbs` vì link ảnh của các nền tảng hết hạn sau ít ngày. Video cũ mất ảnh thì lấy một khung hình từ file đã tải (cần ffmpeg).
 - Hàng đợi: tạm dừng, tiếp tục (tải nối tiếp phần đã có), huỷ. Tắt app giữa chừng thì lần mở sau tự chạy tiếp.
 - Bỏ qua link đã tải (theo mã video). Tab Lịch sử có tìm kiếm, mở file, tải lại.

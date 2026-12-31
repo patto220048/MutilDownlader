@@ -58,6 +58,8 @@ DEFAULT_SETTINGS = {
     "view_volume": 1.0,
     "view_muted": False,
     "dl_project": "",  # project that new links go to
+    "update_check": True,  # ask GitHub for a newer version at start
+    "update_skip": 0,      # build the user answered "Để sau" to
     "trash_days": 30,  # deleted for good after this many days, 0 = never
     "project_names": [],  # made by hand, may still be empty
     # viral hunting (GĐ 7)
