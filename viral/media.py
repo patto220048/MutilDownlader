@@ -43,6 +43,22 @@ def _prune() -> None:
             pass
 
 
+def preview_size() -> int:
+    return sum(p.stat().st_size for p in preview_dir().glob("*.mp4"))
+
+
+def clear_previews() -> int:
+    """Every cached copy; returns how many are being watched and stay."""
+    left = 0
+    for p in preview_dir().glob("*.mp4"):
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            left += 1
+    _prune()  # leftovers of stopped conversions
+    return left
+
+
 def ytdlp_opts(proxy: str = "") -> dict:
     """Base yt-dlp options shared with the download engine: JS runtime (YouTube) and ffmpeg."""
     from engines.base import find_ffmpeg, find_js_runtime

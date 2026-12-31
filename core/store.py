@@ -58,6 +58,7 @@ DEFAULT_SETTINGS = {
     "view_volume": 1.0,
     "view_muted": False,
     "dl_project": "",  # project that new links go to
+    "trash_days": 30,  # deleted for good after this many days, 0 = never
     "project_names": [],  # made by hand, may still be empty
     # viral hunting (GĐ 7)
     "viral_auto": False,          # collect every viral_interval_min while the app is open
@@ -110,6 +111,10 @@ CREATE TABLE IF NOT EXISTS history (
 );
 CREATE TABLE IF NOT EXISTS used (  -- apart from history: downloading again or clearing the history keeps the mark
   platform TEXT, media_id TEXT, ts REAL, PRIMARY KEY (platform, media_id)
+);
+CREATE TABLE IF NOT EXISTS trash (  -- see core/trash.py
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, platform TEXT, media_id TEXT,
+  data TEXT, files TEXT, size INTEGER DEFAULT 0, deleted REAL
 );
 CREATE TABLE IF NOT EXISTS dims (path TEXT PRIMARY KEY, mtime REAL, w INTEGER, h INTEGER);  -- frame size of a file
 """
@@ -259,6 +264,40 @@ class Store:
 
     def delete_job(self, job_id: int) -> None:
         self._exec("DELETE FROM jobs WHERE id=?", (job_id,))
+
+    def job_row(self, job_id: int) -> dict | None:
+        return next(iter(self._all("SELECT * FROM jobs WHERE id=?", (job_id,))), None)
+
+    # trash
+    def put_row(self, table: str, row: dict) -> None:
+        """A deleted row of jobs / history back in its table; one that is there already wins."""
+        have = {r["name"] for r in self._all(f"PRAGMA table_info({table})")}
+        row = {k: v for k, v in row.items() if k in have}
+        self._exec(f"INSERT OR IGNORE INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
+                   tuple(row.values()))
+
+    def trash_add(self, kind: str, title: str, platform: str, media_id: str, data: dict, files: list = (),
+                  size: int = 0) -> int:
+        return int(self._exec(
+            "INSERT INTO trash (kind, title, platform, media_id, data, files, size, deleted) VALUES (?,?,?,?,?,?,?,?)",
+            (kind, title, platform, media_id, json.dumps(data, ensure_ascii=False),
+             json.dumps(list(files), ensure_ascii=False), size, time.time())).lastrowid)
+
+    def trash_rows(self) -> list[dict]:
+        return self._all("SELECT * FROM trash ORDER BY deleted DESC, id DESC")
+
+    def trash_row(self, tid: int) -> dict | None:
+        return next(iter(self._all("SELECT * FROM trash WHERE id=?", (tid,))), None)
+
+    def trash_find(self, platform: str, media_id: str) -> dict | None:
+        return next(iter(self._all("SELECT * FROM trash WHERE platform=? AND media_id=? ORDER BY id DESC LIMIT 1",
+                                   (platform, media_id))), None)
+
+    def trash_files(self, tid: int, files: list) -> None:
+        self._exec("UPDATE trash SET files=? WHERE id=?", (json.dumps(files, ensure_ascii=False), tid))
+
+    def trash_del(self, tid: int) -> None:
+        self._exec("DELETE FROM trash WHERE id=?", (tid,))
 
     # history
     def downloaded_ids(self, platform: str, ids: list[str]) -> set[str]:

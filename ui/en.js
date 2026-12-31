@@ -5,6 +5,66 @@ Tải xuống ⇒ Downloads
 Săn viral ⇒ Viral finder
 Kênh tôi ⇒ My channels
 Lịch sử ⇒ History
+Thùng rác ⇒ Trash
+Khôi phục tất cả ⇒ Restore all
+Dọn sạch thùng rác ⇒ Empty trash
+Chuyển video và file vào Thùng rác ⇒ Move the video and its file to Trash
+Xoá cả file ⇒ Delete with file
+Vẫn xoá? ⇒ Delete anyway?
+Tự dọn Thùng rác ⇒ Empty Trash automatically
+Sau 7 ngày ⇒ After 7 days
+Sau 30 ngày ⇒ After 30 days
+Sau 90 ngày ⇒ After 90 days
+Không tự dọn ⇒ Never
+Hoàn tác ⇒ Undo
+Đã chuyển vào Thùng rác, file vẫn còn. ⇒ Moved to Trash, the file is still there.
+Đã chuyển {} mục vào Thùng rác, file vẫn còn. ⇒ Moved {} items to Trash, files are still there.
+Đã chuyển {} video và file vào Thùng rác ⇒ Moved {} videos with their files to Trash
+Đã chuyển ý tưởng vào Thùng rác. ⇒ Idea moved to Trash.
+{} video đang tải, chưa xoá ⇒ {} videos still downloading, not deleted
+{} video đang mở ở nơi khác, chưa xoá ⇒ {} videos open elsewhere, not deleted
+{} file đang dùng trong dự án CapCut “{}”. Xoá file thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn xoá. ⇒ {} files are used in the CapCut project “{}”. Deleting them will leave CapCut with missing media. Press again to delete anyway.
+{} file đang dùng trong dự án CapCut “{}” và {} dự án khác. Xoá file thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn xoá. ⇒ {} files are used in the CapCut project “{}” and {} other projects. Deleting them will leave CapCut with missing media. Press again to delete anyway.
+Video này đang dùng trong dự án CapCut “{}”. Xoá file thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn xoá. ⇒ This video is used in the CapCut project “{}”. Deleting the file will leave CapCut with missing media. Press again to delete anyway.
+Video và file ⇒ Videos with files
+Danh sách tải ⇒ Download list
+{} mục ⇒ {} items
+Còn {} ngày ⇒ {} days left
+Khôi phục ⇒ Restore
+Xoá vĩnh viễn ⇒ Delete permanently
+Mục nào nằm đây quá {} ngày sẽ bị xoá vĩnh viễn, kể cả file. ⇒ Items here for more than {} days are deleted permanently, files included.
+Mục trong này được giữ tới khi bạn tự dọn. ⇒ Items stay here until you empty the trash.
+Đang chiếm {} ⇒ Using {}
+Không tìm thấy mục nào. ⇒ Nothing found.
+Thùng rác trống ⇒ Trash is empty
+Video, lịch sử và ý tưởng bạn xoá sẽ nằm ở đây để lấy lại khi cần. ⇒ Videos, history and ideas you delete wait here in case you want them back.
+Đã khôi phục {} mục ⇒ Restored {} items
+{} mục chưa khôi phục được: file đang mở, hoặc ổ đĩa không ghi được ⇒ {} items could not be restored: the file is open, or the drive cannot be written to
+Xoá vĩnh viễn {} mục, trong đó {} video có file? Không lấy lại được. ⇒ Permanently delete {} items, {} of them with video files? This cannot be undone.
+Xoá vĩnh viễn {} mục? Không lấy lại được. ⇒ Permanently delete {} items? This cannot be undone.
+{} mục chưa xoá được: file đang mở, hoặc ổ đĩa chưa cắm ⇒ {} items could not be deleted: the file is open, or the drive is not connected
+Dọn ⇒ Clean up
+Dọn dung lượng ⇒ Free up space
+Chỗ trống trên ổ lưu video ⇒ Free space on the drive your videos are saved to
+Còn {} ⇒ {} free
+Ổ {} còn {} trống trên tổng {} ⇒ Drive {} has {} free of {}
+Đang tính… ⇒ Calculating…
+{} mục, xoá vĩnh viễn, không lấy lại được ⇒ {} items, deleted permanently, cannot be undone
+Bản xem trước trong app ⇒ In-app preview copies
+Tự tạo lại khi bạn xem, không ảnh hưởng video đã tải ⇒ Made again when you watch, your downloads are not affected
+Video đã tải ⇒ Downloaded videos
+{} video, không bị dọn ở đây ⇒ {} videos, not touched here
+trong đó Đã dùng: {} ⇒ marked Used: {}
+Xem video đã dùng ⇒ Show used videos
+Muốn dọn thêm: mở video đã dùng, chọn rồi bấm “Xoá cả file”. ⇒ To free more: open the used videos, select them and press “Delete with file”.
+ổ {} ⇒ drive {}
+Dọn {} ⇒ Clean up {}
+Không có gì để dọn ⇒ Nothing to clean up
+Đang dọn… ⇒ Cleaning…
+Dọn cả Thùng rác? {} mục trong đó sẽ bị xoá vĩnh viễn, không lấy lại được. ⇒ Empty the Trash too? Its {} items will be deleted permanently. This cannot be undone.
+Đã dọn {} ⇒ Freed {}
+{} file đang mở, chưa dọn được ⇒ {} files are open and could not be removed
+Đã xoá vĩnh viễn {} mục ⇒ Permanently deleted {} items
 Cài đặt ⇒ Settings
 Giao diện ⇒ Interface
 Ngôn ngữ · Language ⇒ Language · Ngôn ngữ
@@ -133,7 +193,7 @@ Cập nhật tất cả ⇒ Update all
 Theo dõi bao nhiêu kênh cũng được (YouTube, dữ liệu công khai qua API key trong Cài đặt). Mỗi lượt thu thập tự động cập nhật mọi kênh, tốn ~2–4 đơn vị quota mỗi kênh. Bấm một kênh để xem chi tiết. ⇒ Track as many channels as you like (YouTube, public data through the API key in Settings). Every automatic collection updates all channels, using ~2–4 quota units each. Click a channel for details.
 Mở bằng trình phát khác ⇒ Open in another player
 Mở thư mục chứa ⇒ Show in folder
-← → chuyển video · Shift + ← → tua 5 giây · Space dừng / phát · S chọn · D đã dùng · M tắt tiếng ⇒ ← → change video · Shift + ← → skip 5 seconds · Space pause / play · S select · D used · M mute
+← → chuyển video · Shift + ← → tua 5 giây · Space dừng / phát · S chọn · D đã dùng · M tắt tiếng · Delete xoá ⇒ ← → change video · Shift + ← → skip 5 seconds · Space pause / play · S select · D used · M mute · Delete deletes
 Đổi tên dự án “ ⇒ Rename project “
 Huỷ ⇒ Cancel
 Đổi tên ⇒ Rename
@@ -329,7 +389,6 @@ Chép vào thư mục nào? Nhập đường dẫn đầy đủ: ⇒ Copy to whi
 {} video chép lỗi ⇒ {} videos failed to copy
 Đang thêm… ⇒ Adding…
 Các video này đang có trong hàng đợi ⇒ These videos are already in the queue
-Bấm lần nữa để xoá {} mục (giữ file) ⇒ Press again to remove {} items (keeps the files)
 Đang xoá… ⇒ Removing…
 Đã chọn ⇒ Selected
 Chọn video này ⇒ Select this video
@@ -717,7 +776,6 @@ Tên ⇒ Name
 Ghi chú ⇒ Notes
 Sửa ý tưởng ⇒ Edit idea
 Xoá ⇒ Delete
-Xoá ý tưởng này? ⇒ Delete this idea?
 {} ({}) ⇒ {} ({})
 Khác ⇒ Other
 Không tìm thấy thư mục dự án của CapCut trên máy này. Hãy mở CapCut một lần rồi thử lại. ⇒ CapCut's project folder was not found on this PC. Open CapCut once, then try again.

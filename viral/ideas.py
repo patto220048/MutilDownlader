@@ -52,9 +52,18 @@ def update(idea_id: int, **fields) -> None:
     con.commit()
 
 
-def delete(idea_id: int) -> None:
+def delete(idea_id: int) -> dict | None:
+    """Returns the deleted row, for the trash."""
     con = db.connect()
+    r = con.execute("SELECT * FROM ideas WHERE id=?", (int(idea_id),)).fetchone()
     con.execute("DELETE FROM ideas WHERE id=?", (int(idea_id),))
+    con.commit()
+    return dict(r) if r else None
+
+
+def put_back(row: dict) -> None:
+    con = db.connect()
+    con.execute(f"INSERT OR IGNORE INTO ideas ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
     con.commit()
 
 

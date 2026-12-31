@@ -223,10 +223,13 @@ class JobManager:
             self._removed[jid] = self._rev
         self.store.delete_job(jid)
 
-    def clear_finished(self) -> None:
-        for j in list(self._jobs.values()):
-            if j.status in ("done", "skipped", "cancelled", "failed"):
-                self.remove(j.id)
+    def put_back(self, row: dict) -> None:
+        """An entry restored from the trash (its row is in the database already)."""
+        j = _Job(row)
+        with self._lock:
+            self._jobs[j.id] = j
+            self._removed.pop(j.id, None)
+        self._touch(j)
 
     def wait_all(self, poll: float = 0.5) -> None:
         while self.busy():
@@ -332,9 +335,15 @@ class JobManager:
             url, files = h["thumb"], json.loads(h["files"] or "[]")
         else:
             j = next((x for x in list(self._jobs.values()) if x.platform == platform and x.media_id == media_id), None)
-            if not j:
+            t = None if j else self.store.trash_find(platform, media_id)
+            if t:
+                d = json.loads(t["data"])
+                rec = d.get("history") or next(iter(d.get("jobs") or []), {})
+                url, files = rec.get("thumb") or "", [m["to"] for m in json.loads(t["files"] or "[]")]
+            elif j:
+                url, files = j.thumb, j.files
+            else:
                 return None
-            url, files = j.thumb, j.files
         return thumbs.ensure(self.store.path.parent / "thumbs", platform, media_id, url, files,
                              find_ffmpeg(self.settings.get("ffmpeg_path", "")))
 

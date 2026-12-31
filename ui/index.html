@@ -23,6 +23,7 @@
 <symbol id="i-again" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4.500V9H15"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.500 7.500a2 2 0 0 1 2-2h3.700l2.300 2.500h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.200 11v5M13.800 11v5"/></symbol>
+<symbol id="i-broom" viewBox="0 0 24 24"><path d="M19.500 4.500l-7 7M9.500 9.500l5 5M8.500 10.500c-1 2.500-2.500 3.500-5 4 1.500 3 3.500 5 6.500 6 .5-2.500 1.500-4 4-5M7 15.500l-1.500 2M10.500 17l-1.500 2"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
 <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4.500 19.500l1-4.200L16 4.800a1.800 1.800 0 0 1 2.600 0l.6.6a1.800 1.800 0 0 1 0 2.600L8.700 18.500ZM14 7l3 3"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -49,8 +50,13 @@
     <button class="nav" data-tab="viral" title="Săn viral"><svg class="i"><use href="#i-flame"/></svg><span>Săn viral</span></button>
     <button class="nav" data-tab="my" title="Kênh tôi"><svg class="i"><use href="#i-chart"/></svg><span>Kênh tôi</span></button>
     <button class="nav" data-tab="hist" title="Lịch sử"><svg class="i"><use href="#i-clock"/></svg><span>Lịch sử</span></button>
+    <button class="nav" data-tab="trash" title="Thùng rác"><svg class="i"><use href="#i-trash"/></svg><span>Thùng rác</span></button>
     <button class="nav" data-tab="set" title="Cài đặt"><svg class="i"><use href="#i-sliders"/></svg><span>Cài đặt</span></button>
   </nav>
+  <div id="disk" class="disk" title="Chỗ trống trên ổ lưu video" hidden>
+    <div class="row"><span id="dkText" class="grow"></span><button class="btn ghost sm" id="dkBtn" title="Dọn dung lượng"><svg class="i"><use href="#i-broom"/></svg><span>Dọn</span></button></div>
+    <div class="dbar"><i id="dkBar"></i></div>
+  </div>
 </aside>
 
 <main>
@@ -226,6 +232,20 @@
     <div id="histEmpty" class="empty" hidden></div>
   </section>
 
+  <!-- ======================= THÙNG RÁC ======================= -->
+  <section id="tab-trash" class="tab">
+    <div class="toolbar dlbar">
+      <div class="seg" id="trKind"></div>
+      <input id="trQ" class="input" placeholder="Tìm theo tên video…">
+      <span class="grow"></span>
+      <button class="btn ghost sm" id="trBack"><svg class="i"><use href="#i-again"/></svg>Khôi phục tất cả</button>
+      <button class="btn ghost sm danger" id="trEmpty"><svg class="i"><use href="#i-trash"/></svg>Dọn sạch thùng rác</button>
+    </div>
+    <div class="muted" id="trNote"></div>
+    <div id="trash" class="list jl" data-view="list" data-size="s"></div>
+    <div id="trNone" class="empty" hidden></div>
+  </section>
+
   <div id="pModal" class="pview" hidden>
     <div class="phead"><b id="pPos"></b><span id="pTitle"></span><span id="pTags"></span><button class="ic" id="pClose" title="Đóng (Esc)"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="pbody"><button class="parrow" id="pPrev" title="Video trước (←)">‹</button><div id="pStage"></div><button class="parrow" id="pNext" title="Video sau (→)">›</button></div>
@@ -234,9 +254,11 @@
       <button class="btn ghost sm" id="pUse"></button>
       <button class="btn ghost sm" id="pOpen">Mở bằng trình phát khác</button>
       <button class="btn ghost sm" id="pReveal">Mở thư mục chứa</button>
-      <span class="muted">← → chuyển video · Shift + ← → tua 5 giây · Space dừng / phát · S chọn · D đã dùng · M tắt tiếng</span>
+      <button class="btn ghost sm" id="pDel" title="Chuyển video và file vào Thùng rác">Xoá cả file</button>
+      <span class="muted">← → chuyển video · Shift + ← → tua 5 giây · Space dừng / phát · S chọn · D đã dùng · M tắt tiếng · Delete xoá</span>
     </div>
   </div>
+  <div id="dkModal" class="modal" hidden><div class="mbox" id="dkBox" style="width:min(520px,100%)"></div></div>
   <datalist id="projList"></datalist>
   <div id="rnModal" class="modal" hidden><form class="mbox" id="rnForm" style="width:min(460px,100%)" onsubmit="return false">
     <h3 style="margin:0 0 10px">Đổi tên dự án “<span id="rnOld"></span>”</h3>
@@ -256,6 +278,7 @@
     <button class="btn ghost sm" id="selCopy">Chép ra thư mục…</button>
     <button class="btn ghost sm" id="selAgain">Tải lại</button>
     <button class="btn ghost sm" id="selDel"></button>
+    <button class="btn ghost sm danger" id="selFile" title="Chuyển video và file vào Thùng rác">Xoá cả file</button>
   </div>
 
   <!-- ======================= CÀI ĐẶT ======================= -->
@@ -271,6 +294,7 @@
       <label class="chk"><input type="checkbox" name="skip_downloaded"> Bỏ qua link đã tải trước đó</label>
       <label class="chk"><input type="checkbox" name="prefer_h264"> Douyin: ưu tiên H.264 (mở được trên mọi máy) thay vì H.265</label>
       <label class="chk"><input type="checkbox" name="douyin_original"> Douyin: tải bản gốc người đăng tải lên khi chọn “Tốt nhất” (nét hơn hẳn, file nặng gấp 5–14 lần)</label>
+      <label>Tự dọn Thùng rác<select class="input" name="trash_days"><option value="7">Sau 7 ngày</option><option value="30">Sau 30 ngày</option><option value="90">Sau 90 ngày</option><option value="0">Không tự dọn</option></select></label>
 
       <h3>Tải</h3>
       <label>Số video tải cùng lúc<input class="input sm" type="number" min="1" max="6" name="concurrency"></label>

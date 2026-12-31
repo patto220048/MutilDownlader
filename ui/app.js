@@ -19,13 +19,21 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const I = new Proxy({}, { get: (_, n) => `<svg class="i"><use href="#i-${n}"/></svg>` });
 function fmtBytes(n) {
   if (!n) return "";
-  const u = ["B", "KB", "MB", "GB"]; let i = 0;
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return n.toFixed(i ? 1 : 0) + " " + u[i];
 }
 function toast(msg, ms = 2200) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
+}
+
+/** After something went to the trash: say so, with a way back. */
+function toastUndo(msg, ids, extra = "") {
+  toast(msg + extra, 7000); if (!ids || !ids.length) return;
+  const b = document.createElement("button"); b.textContent = "Hoàn tác";
+  b.onclick = () => { $("#toast").hidden = true; restore(ids); };
+  $("#toast").append(b);
 }
 
 // ---------- tabs ----------
@@ -37,6 +45,7 @@ $$(".nav").forEach(b => b.onclick = () => {
   $$(".tab").forEach(x => x.classList.toggle("active", x.id === "tab-" + b.dataset.tab));
   if (b.dataset.tab === "hist") loadHistory().then(checkGone);
   drawSel();
+  if (b.dataset.tab === "trash") loadTrash();
   if (b.dataset.tab === "my") renderMyList();
   if (b.dataset.tab === "viral") viralOpen();
   else viralStop();
@@ -251,7 +260,7 @@ function dayName(ts) {
 }
 
 /** One heading per day in front of that day's cards. */
-function byDay(items, time, node) {
+function byDay(items, time, node, unit = "video") {
   const nodes = []; let day = null, head = null, count = 0;
   for (const x of items) {
     const d = dayName(time(x));
@@ -259,7 +268,7 @@ function byDay(items, time, node) {
       day = d; count = 0; head = document.createElement("div"); head.className = "dayh";
       head.innerHTML = `<b></b><span></span>`; head.firstChild.textContent = d; nodes.push(head);
     }
-    head.lastChild.textContent = `${++count} video`;
+    head.lastChild.textContent = `${++count} ${unit}`;
     nodes.push(node(x));
   }
   return nodes;
@@ -312,6 +321,7 @@ $("#jobs").addEventListener("click", e => {
   else if (a === "use") toggleUsed({ id }, j);
   else if (a === "again") call("redownload_many", [{ id }]).then(n => { toast(n ? "Đã thêm vào hàng đợi" : "Video này đang có trong hàng đợi"); kick(); });
   else if (a === "reveal") call("reveal", j.files[0]);
+  else if (a === "remove") call("remove", id).then(r => { toastUndo("Đã chuyển vào Thùng rác, file vẫn còn.", r.ids); kick(); });
   else call(a, id).then(kick);
 });
 
@@ -321,7 +331,7 @@ function applyChanges(r) {
   for (const j of r.jobs || []) { S.jobs.set(j.id, j); dirty = renderJob(j) || dirty; }
   S.rev = r.rev;
   if (dirty) layoutJobs();
-  if (dirty && (r.jobs || []).some(j => GROUP[j.status] === "done")) { checkGone(); loadProjects(); }
+  if (dirty && (r.jobs || []).some(j => GROUP[j.status] === "done")) { checkGone(); loadProjects(); drawDisk(); }
 }
 
 // poll fast while something is moving, slowly otherwise
@@ -336,7 +346,7 @@ const kick = () => setTimeout(poll, 50);
 
 $("#btnPauseAll").onclick = () => call("pause_all").then(kick);
 $("#btnResumeAll").onclick = () => call("resume_all").then(kick);
-$("#btnClear").onclick = () => call("clear_finished").then(kick);
+$("#btnClear").onclick = () => call("clear_finished").then(r => { toastUndo(`Đã chuyển ${r.ids.length} mục vào Thùng rác, file vẫn còn.`, r.ids); kick(); });
 $("#btnOpenDir").onclick = () => call("open_folder");
 
 // ---------- projects, lost files, many videos at once ----------
@@ -437,6 +447,7 @@ async function checkCap() {
   S.cap = used; S.jobs.forEach(renderJob); layoutJobs(); if (curTab() === "hist") renderHistory();
 }
 window.addEventListener("focus", checkGone);
+window.addEventListener("focus", () => drawDisk());
 async function openFile(path) {
   if (await call("open_file", path) === false) { toast("File không còn ở chỗ cũ. Bấm nút Tải lại trên video.", 4000); checkGone(); }
 }
@@ -454,7 +465,7 @@ function drawSel() {
   $("#selN").textContent = `Đã chọn ${n} video`;
   const off = n > 0 && [...Sel[k]].every(x => (k === "dl" ? S.jobs.has(+x) && usedAt(S.jobs.get(+x)) : S.used[x]));
   $("#selUse").textContent = off ? "Bỏ đánh dấu Đã dùng" : "Đã dùng"; $("#selUse").dataset.off = off ? "1" : "";
-  $("#selDel").textContent = k === "dl" ? "Xoá khỏi danh sách" : "Xoá khỏi lịch sử"; delete $("#selDel").dataset.sure;
+  $("#selDel").textContent = k === "dl" ? "Xoá khỏi danh sách" : "Xoá khỏi lịch sử";
 }
 /** Selected videos that are filtered away or gone from the list must not be acted on unseen. */
 function pruneSel(k) {
@@ -486,13 +497,14 @@ async function bulk(btn, label, work) {
 }
 /** Moving files that CapCut uses needs a second press on the same button, for the same videos and name. */
 let sureFor = "";
-for (const b of [$("#selMove"), $("#selCap")]) b.dataset.text = b.textContent;
+const LINKED = [$("#selMove"), $("#selCap"), $("#selFile")];
+for (const b of LINKED) b.dataset.text = b.textContent;
 const sureKey = (what, items, name) => JSON.stringify([what, items, name]);
-function askLinked(btn, r, key) {
+function askLinked(btn, r, key, del) {
   sureFor = key; const text = btn.dataset.text;
   const some = r.in.slice(0, 3).join("”, “") + (r.in.length > 3 ? `” và ${r.in.length - 3} dự án khác` : "”");
-  toast(`${r.linked} file đang dùng trong dự án CapCut “${some}. Chuyển thư mục thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn chuyển.`, 9000);
-  setTimeout(() => { btn.textContent = "Vẫn chuyển?"; });
+  toast(`${r.linked} file đang dùng trong dự án CapCut “${some}. ` + (del ? "Xoá file thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn xoá." : "Chuyển thư mục thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn chuyển."), 9000);
+  setTimeout(() => { btn.textContent = del ? "Vẫn xoá?" : "Vẫn chuyển?"; });
   clearTimeout(askLinked._t);
   askLinked._t = setTimeout(() => { sureFor = ""; btn.textContent = text; }, 9000);
 }
@@ -505,7 +517,7 @@ $("#selMove").onclick = e => {
     return toast("Nhập tên dự án. Để trống và bấm lần nữa: bỏ khỏi dự án.", 5000);
   }
   delete $("#selMove").dataset.none;
-  const key = sureKey("move", selItems(curTab()), name), sure = sureFor === key; unask($("#selCap")); unask(e.target);
+  const key = sureKey("move", selItems(curTab()), name), sure = sureFor === key; LINKED.forEach(unask);
   bulk(e.target, "Đang chuyển…", async items => {
     const r = await call("assign_project", items, name, sure); if (r.error) throw r.error;
     if (r.linked) return askLinked(e.target, r, key);
@@ -526,7 +538,7 @@ $("#btnMkProj").onclick = async () => {
 };
 $("#selCap").onclick = e => {
  const name = $("#selProj").value.trim(), key = sureKey("cap", selItems(curTab()), name), sure = sureFor === key;
- unask($("#selMove")); unask(e.target);
+ LINKED.forEach(unask);
  bulk(e.target, "Đang tạo…", async items => {
   const r = await call("to_capcut", items, name, sure); if (r.error) throw r.error;
   if (r.linked) return askLinked(e.target, r, key);
@@ -563,9 +575,25 @@ $("#selAgain").onclick = e => bulk(e.target, "Đang thêm…", async items => {
   toast(n ? `Đã thêm ${n} video vào hàng đợi` : "Các video này đang có trong hàng đợi"); clearSel();
 });
 $("#selDel").onclick = e => {
-  const b = e.target;
-  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `Bấm lần nữa để xoá ${Sel[curTab()].size} mục (giữ file)`; return; }
-  bulk(b, "Đang xoá…", async items => { await call("remove_many", items); clearSel(); });
+  bulk(e.target, "Đang xoá…", async items => {
+    const r = await call("remove_many", items); clearSel();
+    toastUndo(`Đã chuyển ${r.ids.length} mục vào Thùng rác, file vẫn còn.`, r.ids);
+  });
+};
+function saidDeleted(r) {
+  const bits = r.ids.length ? [`Đã chuyển ${r.ids.length} video và file vào Thùng rác`] : [];
+  if (r.busy) bits.push(`${r.busy} video đang tải, chưa xoá`);
+  if (r.locked) bits.push(`${r.locked} video đang mở ở nơi khác, chưa xoá`);
+  toastUndo(bits.join(" · "), r.ids);
+}
+$("#selFile").onclick = e => {
+  const key = sureKey("del", selItems(curTab()), ""), sure = sureFor === key; LINKED.forEach(unask);
+  bulk(e.target, "Đang xoá…", async items => {
+    const r = await call("delete_videos", items, sure); if (r.error) throw r.error;
+    if (r.linked) return askLinked(e.target, r, key, true);
+    if (!r.busy && !r.locked) clearSel();
+    saidDeleted(r);
+  });
 };
 
 // ---------- built-in player ----------
@@ -672,13 +700,41 @@ function pickView() {
 $("#pClose").onclick = closeView; $("#pPrev").onclick = () => stepView(-1); $("#pNext").onclick = () => stepView(1); $("#pPick").onclick = pickView; $("#pUse").onclick = useView;
 $("#pOpen").onclick = () => { $("#pStage video, #pStage audio")?.pause(); openFile(P.list[P.at].f); };
 $("#pReveal").onclick = () => call("reveal", P.list[P.at].f);
+/** Deletes the video being watched and carries on with the next one. */
+async function delView() {
+  const v = P.list[P.at], b = $("#pDel"); if (b.disabled) return;
+  b.disabled = true; const sure = b.dataset.sure === v.key; delete b.dataset.sure;
+  P.req++; dropMedia(); $("#pStage").innerHTML = `<div class="pmsg">Đang xoá…</div>`;
+  let r;
+  try {
+    if (P.noHevc) await call("play_stop");
+    for (let i = 0; i < 4; i++) {  // the player needs a moment to let go of the file
+      r = await call("delete_videos", [v.item], sure);
+      if (!r.locked) break;
+      await new Promise(ok => setTimeout(ok, 350));
+    }
+  } catch (e) { r = { error: String(e) }; }
+  b.disabled = false;
+  if (r.linked) {
+    b.dataset.sure = v.key; showView();
+    return toast(`Video này đang dùng trong dự án CapCut “${r.in.slice(0, 3).join("”, “")}”. Xoá file thì CapCut sẽ báo mất media. Bấm lần nữa nếu vẫn muốn xoá.`, 9000);
+  }
+  if (r.error || !r.ids.length) { showView(); return r.error ? toast("Không làm được: " + r.error, 5000) : saidDeleted(r); }
+  saidDeleted(r); Sel[P.k].delete(v.key);
+  const same = x => x.key === v.key || (v.x.media_id && x.x.platform === v.x.platform && x.x.media_id === v.x.media_id);
+  const next = P.list.slice(P.at).find(x => !same(x)); P.list = P.list.filter(x => !same(x));
+  P.at = next ? P.list.indexOf(next) : P.list.length - 1;
+  P.list.length ? showView() : closeView();
+  await poll(); if (P.k === "hist") await loadHistory(); drawSel();
+}
+$("#pDel").onclick = delView;
 $("#pStage").onclick = e => { if (e.target.id === "pStage") closeView(); };
 document.addEventListener("keydown", e => {  // before the player's own keys, which would seek or press a focused button
   if ($("#pModal").hidden || e.ctrlKey || e.altKey || e.metaKey) return;
   const m = $("#pStage video, #pStage audio"), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   const seek = d => m && (m.currentTime = Math.max(0, Math.min((m.duration || 0) - .1, m.currentTime + d)));
   const act = { Escape: closeView, ArrowLeft: () => (e.shiftKey ? seek(-5) : stepView(-1)), ArrowRight: () => (e.shiftKey ? seek(5) : stepView(1)),
-    " ": () => m && (m.paused ? m.play() : m.pause()), s: () => !e.repeat && pickView(), d: () => !e.repeat && useView(), m: () => m && (m.muted = !m.muted) }[k];
+    " ": () => m && (m.paused ? m.play() : m.pause()), s: () => !e.repeat && pickView(), d: () => !e.repeat && useView(), Delete: () => !e.repeat && delView(), m: () => m && (m.muted = !m.muted) }[k];
   if (!act) return;
   e.preventDefault(); e.stopImmediatePropagation(); act();
 }, true);
@@ -735,7 +791,116 @@ $("#hist").addEventListener("click", e => {
   if (a === "use") toggleUsed({ p: h.platform, m: h.media_id }, h);
   if (a === "reveal") call("reveal", h.files[0]);
   if (a === "again") call("redownload_many", [{ p: h.platform, m: h.media_id }]).then(() => { toast("Đã thêm vào hàng đợi"); kick(); });
-  if (a === "del") call("delete_history", h.platform, h.media_id).then(loadHistory);
+  if (a === "del") call("delete_history", h.platform, h.media_id).then(r => { toastUndo("Đã chuyển vào Thùng rác, file vẫn còn.", r.ids); loadHistory(); });
+});
+
+// ---------- trash ----------
+const T = { rows: [], days: 30, kind: "" };
+const TKIND = { video: "Video và file", job: "Danh sách tải", hist: "Lịch sử", idea: "Ý tưởng" };
+async function loadTrash() {
+  const r = await call("trash_list"); if (!r || !r.rows) return;
+  T.rows = r.rows; T.days = r.days; renderTrash();
+}
+function trashShown() {
+  const q = $("#trQ").value.trim().toLowerCase();
+  return T.rows.filter(x => (!T.kind || x.kind === T.kind) && (!q || `${x.title} ${x.url}`.toLowerCase().includes(q)));
+}
+function trashCard(x) {
+  const label = x.kind === "idea" ? "" : S.labels[x.platform] || x.platform, el = document.createElement("div");
+  const pic = x.kind === "idea" ? `<div class="thumb">${I.bulb}</div>` : thumbHtml(x.thumb, label, "", x.media_id ? x.platform + "/" + x.media_id : "");
+  el.className = "job"; el._t = x;
+  el.innerHTML = `${pic}<div class="meta"><div class="title" title="${esc(x.title)}">${esc(cleanTitle(x.title))}</div>
+      <div class="sub">${label ? `<span class="tag ${esc(x.platform)}">${esc(label)}</span>` : ""}<span>${TKIND[x.kind]}</span>${x.size ? `<span>${fmtBytes(x.size)}</span>` : ""}
+      ${x.lost ? `<span class="st lost">Mất file</span>` : ""}${x.left != null ? `<span class="note">${`Còn ${x.left} ngày`}</span>` : ""}</div></div>
+    <div class="acts">${x.file ? `<button class="ic" data-a="open" title="Mở bằng trình phát của máy">${I.play}</button>` : ""}
+      <button class="btn ghost sm" data-a="back">Khôi phục</button>
+      <button class="ic" data-a="purge" title="Xoá vĩnh viễn">${I.trash}</button></div>`;
+  watchThumbs(el);
+  return el;
+}
+function renderTrash() {
+  const n = {}; T.rows.forEach(x => (n[x.kind] = (n[x.kind] || 0) + 1));
+  if (!n[T.kind]) T.kind = "";
+  $("#trKind").innerHTML = ["", ...Object.keys(TKIND).filter(k => n[k])].map(k =>
+    `<button data-v="${k}" class="${k === T.kind ? "on" : ""}">${k ? TKIND[k] : "Tất cả"} <em>${k ? n[k] : T.rows.length}</em></button>`).join("");
+  const show = trashShown(), size = T.rows.reduce((s, x) => s + (x.size || 0), 0);
+  $("#trash").replaceChildren(...byDay(show, x => x.deleted, trashCard, "mục"));
+  $("#trNote").hidden = !T.rows.length;
+  $("#trNote").textContent = (T.days ? `Mục nào nằm đây quá ${T.days} ngày sẽ bị xoá vĩnh viễn, kể cả file.` : "Mục trong này được giữ tới khi bạn tự dọn.") + (size ? ` · Đang chiếm ${fmtBytes(size)}` : "");
+  $("#trBack").hidden = $("#trEmpty").hidden = !show.length;
+  $("#trNone").hidden = show.length > 0;
+  $("#trNone").innerHTML = T.rows.length ? `${I.search}<b>Không tìm thấy mục nào.</b>` : `${I.trash}<b>Thùng rác trống</b><span>Video, lịch sử và ý tưởng bạn xoá sẽ nằm ở đây để lấy lại khi cần.</span>`;
+}
+async function restore(ids) {
+  const r = await call("trash_restore", ids); if (r.error) return toast("Không làm được: " + r.error, 5000);
+  const bits = r.restored ? [`Đã khôi phục ${r.restored} mục`] : [];
+  if (r.failed) bits.push(`${r.failed} mục chưa khôi phục được: file đang mở, hoặc ổ đĩa không ghi được`);
+  toast(bits.join(" · "), r.failed ? 6000 : 2500);
+  await poll(); await loadHistory(); loadProjects(); checkGone();
+  if ($("#tab-trash").classList.contains("active")) loadTrash();
+  if ($("#iQ")) renderIdeas();
+}
+async function purgeTrash(rows) {
+  const files = rows.filter(x => x.file).length;
+  if (!confirm(files ? `Xoá vĩnh viễn ${rows.length} mục, trong đó ${files} video có file? Không lấy lại được.` : `Xoá vĩnh viễn ${rows.length} mục? Không lấy lại được.`)) return;
+  const r = await call("trash_purge", rows.map(x => x.id)); if (r.error) return toast("Không làm được: " + r.error, 5000);
+  toast(r.failed ? `${r.failed} mục chưa xoá được: file đang mở, hoặc ổ đĩa chưa cắm` : `Đã xoá vĩnh viễn ${r.purged} mục`, r.failed ? 6000 : 2500);
+  loadTrash(); drawDisk();
+}
+
+// ---------- disk space ----------
+async function drawDisk() {
+  const d = await call("disk"), box = $("#disk"); box.hidden = !d || !d.total; if (box.hidden) return;
+  $("#dkText").textContent = `Còn ${fmtBytes(d.free)}`;
+  $("#dkBar").style.width = Math.round((1 - d.free / d.total) * 100) + "%";
+  box.classList.toggle("low", d.free < 5 * 1024 ** 3);
+}
+setInterval(() => { if (!document.hidden) drawDisk(); }, 60000);
+async function openClean() {
+  const box = $("#dkBox"), head = `<button class="x" data-a="close">×</button><h3>Dọn dung lượng</h3>`;
+  box.innerHTML = head + `<div class="muted">Đang tính…</div>`; $("#dkModal").hidden = false;
+  const s = await call("space"); if ($("#dkModal").hidden) return;
+  if (!s || s.error) return (box.innerHTML = head + `<div class="muted">${esc(s?.error || "")}</div>`);
+  const d = s.disk, size = { trash: s.trash[1], preview: s.preview }, has = { trash: s.trash[0], preview: s.preview };
+  const other = s.preview_drive && d.drive && s.preview_drive.toUpperCase() !== d.drive.toUpperCase();
+  const row = (k, name, note, tag) => `<label class="dkrow"><input type="checkbox" data-k="${k}" ${has[k] ? "checked" : "disabled"}><b>${name}</b><b>${fmtBytes(size[k]) || "0 B"}</b><small>${note}${tag ? ` · <span>${tag}</span>` : ""}</small></label>`;
+  box.innerHTML = head + (d.total ? `<div class="muted" style="margin-bottom:10px">${esc(`Ổ ${d.drive} còn ${fmtBytes(d.free)} trống trên tổng ${fmtBytes(d.total)}`)}</div>` : "")
+    + row("trash", "Thùng rác", `<span>${s.trash[0]} mục, xoá vĩnh viễn, không lấy lại được</span>`)
+    + row("preview", "Bản xem trước trong app", "<span>Tự tạo lại khi bạn xem, không ảnh hưởng video đã tải</span>", other ? esc(`ổ ${s.preview_drive}`) : "")
+    + `<div class="dkrow"><span></span><b>Video đã tải</b><b>${fmtBytes(s.videos[1]) || "0 B"}</b><small><span>${s.videos[0]} video, không bị dọn ở đây</span>${s.used[0] ? ` · <span>trong đó Đã dùng: ${fmtBytes(s.used[1])}</span>` : ""}</small></div>`
+    + (s.used[0] ? `<div class="muted">Muốn dọn thêm: mở video đã dùng, chọn rồi bấm “Xoá cả file”.</div>` : "")
+    + `<div class="row end" style="margin-top:14px">${s.used[0] ? `<button class="btn ghost sm" data-a="used" style="margin-right:auto">Xem video đã dùng</button>` : ""}<button class="btn ghost sm" data-a="close">Đóng</button><button class="btn primary sm" data-a="go"></button></div>`;
+  const picked = () => $$("input:checked", box).map(i => i.dataset.k), go = $("[data-a=go]", box);
+  const draw = () => { const p = picked(); go.disabled = !p.length; go.textContent = p.length ? `Dọn ${fmtBytes(p.reduce((n, k) => n + size[k], 0)) || "0 B"}` : "Không có gì để dọn"; };
+  draw(); box.onchange = draw;
+  box.onclick = async e => {
+    const a = e.target.closest("[data-a]")?.dataset.a;
+    if (a === "close") $("#dkModal").hidden = true;
+    if (a === "used") {
+      $("#dkModal").hidden = true; UF.hist = "used"; PF.hist = "*"; $("#histProjF").value = "*"; drawRen("hist"); H.plat = ""; H.gone = false; $("#histQ").value = "";
+      $(".nav[data-tab=hist]").click();
+    }
+    if (a !== "go") return;
+    const what = picked();
+    if (what.includes("trash") && !confirm(`Dọn cả Thùng rác? ${s.trash[0]} mục trong đó sẽ bị xoá vĩnh viễn, không lấy lại được.`)) return;
+    go.disabled = true; go.textContent = "Đang dọn…";
+    const r = await call("clean", what); $("#dkModal").hidden = true;
+    if (r.error) return toast("Không làm được: " + r.error, 5000);
+    toast(`Đã dọn ${fmtBytes(r.freed) || "0 B"}` + (r.left ? ` · ${r.left} file đang mở, chưa dọn được` : ""), 4000);
+    drawDisk(); if ($("#tab-trash").classList.contains("active")) loadTrash();
+  };
+}
+$("#dkBtn").onclick = openClean;
+$("#trQ").addEventListener("input", renderTrash);
+$("#trKind").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { T.kind = b.dataset.v; renderTrash(); } });
+$("#trBack").onclick = () => restore(trashShown().map(x => x.id));
+$("#trEmpty").onclick = () => purgeTrash(trashShown());
+$("#trash").addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const x = b.closest(".job")._t, a = b.dataset.a;
+  if (a === "open") call("open_file", x.file).then(ok => ok === false && loadTrash());
+  if (a === "back") { b.disabled = true; restore([x.id]).finally(() => (b.disabled = false)); }
+  if (a === "purge") purgeTrash([x]);
 });
 
 // ---------- settings ----------
@@ -889,7 +1054,7 @@ async function boot() {
   for (const k in LOOK) setLook(k, d.settings[k + "_view"], d.settings[k + "_size"]);
   fillSettings(d.settings); setFfmpeg(d.ffmpeg); tgStateText(); ytStateText(); $("#warnJs").hidden = d.js_runtime;
   $("#dlProject").value = d.settings.dl_project || "";
-  applyChanges(d.snapshot); loadProjects(); checkGone(); call("used_videos").then(setUsed);
+  applyChanges(d.snapshot); drawDisk(); loadProjects(); checkGone(); call("used_videos").then(setUsed);
   poll();
   checkClipboard();
 }
@@ -1745,7 +1910,7 @@ function editIdea(it) {
   $("#iModalBox").onclick = async e => {
     const a = e.target.closest("[data-a]")?.dataset.a;
     if (a === "close") $("#iModal").hidden = true;
-    if (a === "del" && confirm("Xoá ý tưởng này?")) { await call("v_idea_delete", it.id); $("#iModal").hidden = true; renderIdeas(); }
+    if (a === "del") { const r = await call("v_idea_delete", it.id); $("#iModal").hidden = true; renderIdeas(); toastUndo("Đã chuyển ý tưởng vào Thùng rác.", r.ids); }
     if (a === "save") {
       const f = { title: $("#ieT").value.trim(), note: $("#ieN").value, status: $("#ieS").value };
       if (!f.title) return toast("Nhập tên ý tưởng");

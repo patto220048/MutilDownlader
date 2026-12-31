@@ -118,11 +118,34 @@ class Api:
     def cancel(self, jid):
         self._mgr.cancel(int(jid))
 
-    def remove(self, jid):
-        self._mgr.remove(int(jid))
+    # ---- trash: everything the user deletes goes through here; each returns the entries made, for "Hoàn tác"
+    def remove(self, jid) -> dict:
+        from core import trash
+        return {"ids": trash.drop_jobs(self._mgr, [int(jid)])}
 
-    def clear_finished(self):
-        self._mgr.clear_finished()
+    def clear_finished(self) -> dict:
+        from core import trash
+        return {"ids": trash.drop_finished(self._mgr)}
+
+    def delete_videos(self, items: list, sure: bool = False) -> dict:
+        """List and history entries together with their files."""
+        from core import capcut, trash
+        used = {} if sure else capcut.used_in(trash.files_of(self._mgr, items))
+        if used:
+            return {"linked": len(used), "in": sorted({n for v in used.values() for n in v})}
+        return trash.drop_videos(self._mgr, items)
+
+    def trash_list(self) -> dict:
+        from core import trash
+        return trash.listing(self._mgr)
+
+    def trash_restore(self, ids: list) -> dict:
+        from core import trash
+        return trash.restore(self._mgr, [int(i) for i in ids or []])
+
+    def trash_purge(self, ids: list) -> dict:
+        from core import trash
+        return trash.purge(self._mgr, [int(i) for i in ids or []])
 
     def pause_all(self):
         for j in self._mgr.snapshot()["jobs"]:
@@ -194,12 +217,11 @@ class Api:
         from core import projects
         return projects.redownload(self._mgr, items)
 
-    def remove_many(self, items: list) -> None:
-        for it in items or []:
-            if it.get("id") is not None:
-                self._mgr.remove(int(it["id"]))
-            else:
-                self._mgr.store.delete_history(it.get("p", ""), it.get("m", ""))
+    def remove_many(self, items: list) -> dict:
+        from core import trash
+        items = items or []
+        return {"ids": trash.drop_jobs(self._mgr, [it["id"] for it in items if it.get("id") is not None])
+                + trash.drop_history(self._mgr, [it for it in items if it.get("id") is None])}
 
     # "Đã dùng": set by hand only. A video marked under Kênh tôi (per channel) counts as used here too.
     def used_videos(self) -> dict:
@@ -261,6 +283,56 @@ class Api:
     def play_stop(self) -> None:
         from viral import media
         media.stop_conversions()
+
+    # ---- disk space
+    def disk(self) -> dict:
+        """Space on the drive that downloads go to."""
+        p = Path(self._mgr.settings["out_dir"]).expanduser()
+        while not p.exists() and p != p.parent:
+            p = p.parent
+        try:
+            u = shutil.disk_usage(p)
+        except OSError:  # drive unplugged
+            return {}
+        return {"drive": p.drive, "free": u.free, "total": u.total}
+
+    def space(self) -> dict:
+        """What takes up room, for the clean-up window."""
+        from core import trash
+        from core.store import data_dir
+        from viral import media
+        used, seen, total, done = self.used_videos(), set(), [0, 0], [0, 0]
+        for h in self._mgr.store.history(limit=1_000_000):
+            size = 0
+            for f in json.loads(h["files"] or "[]"):
+                try:
+                    if f not in seen:
+                        size += os.path.getsize(f)
+                        seen.add(f)
+                except OSError:
+                    pass
+            if size:
+                total[0] += 1
+                total[1] += size
+                if f"{h['platform']}/{h['media_id']}" in used:
+                    done[0] += 1
+                    done[1] += size
+        rows = trash.listing(self._mgr)["rows"]
+        return {"disk": self.disk(), "videos": total, "used": done, "trash": [len(rows), sum(r["size"] for r in rows if r["file"])],
+                "preview": media.preview_size(), "preview_drive": data_dir().drive}
+
+    def clean(self, what: list) -> dict:
+        from core import trash
+        from viral import media
+        before = self.space()
+        left = 0
+        if "preview" in what:
+            media.stop_conversions()
+            left += media.clear_previews()
+        if "trash" in what:
+            left += trash.purge(self._mgr)["failed"]
+        after = self.space()
+        return {"freed": before["preview"] - after["preview"] + before["trash"][1] - after["trash"][1], "left": left}
 
     # ---- files
     def open_file(self, path: str) -> bool:
@@ -344,8 +416,9 @@ class Api:
     def redownload(self, url: str):
         self._mgr.add([url], force=True)
 
-    def delete_history(self, platform: str, media_id: str):
-        self._mgr.store.delete_history(platform, media_id)
+    def delete_history(self, platform: str, media_id: str) -> dict:
+        from core import trash
+        return {"ids": trash.drop_history(self._mgr, [{"p": platform, "m": media_id}])}
 
     # ---- clipboard (only returns text that contains links, and only once per change)
     def clipboard_links(self) -> list:
@@ -553,7 +626,11 @@ class Api:
 
     def v_idea_delete(self, idea_id) -> dict:
         from viral import ideas
-        return self._viral_call(lambda: ideas.delete(int(idea_id)) or {})
+        def go():
+            from core import trash
+            row = ideas.delete(int(idea_id))
+            return {"ids": [trash.drop_idea(self._mgr, row)] if row else []}
+        return self._viral_call(go)
 
     def v_idea_toggle(self, video_id: str) -> dict:
         from viral import ideas
@@ -871,6 +948,8 @@ def start(browser: bool = False, port: int = 0) -> int:
     mgr = JobManager()
     api = Api(mgr)
     threading.Thread(target=mgr.save_missing_thumbs, daemon=True).start()
+    from core import trash
+    trash.expire_in_background(mgr)
     if not browser:
         try:
             import webview
