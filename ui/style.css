@@ -245,9 +245,10 @@ textarea:focus, .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3p
 .vacts { display: flex; gap: 6px; margin-top: auto; }
 .vacts .btn { flex: 1; }
 .savebar { position: sticky; bottom: -20px; margin: 6px -14px -14px !important; padding: 12px 14px; background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
-.setnav { display: flex; flex-wrap: wrap; gap: 6px; max-width: 720px; margin-bottom: 12px; }
+.setnav { display: flex; flex-wrap: wrap; gap: 6px; position: sticky; top: -20px; z-index: 5; margin: -20px -24px 0; padding: 14px 24px 12px; background: var(--bg); } .setnav button { flex: none; }
 .setnav button { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 8px; padding: 5px 11px; font-size: 12.5px; cursor: pointer; }
 .setnav button:hover { color: var(--text); background: var(--hover); }
+.setnav button.on { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, var(--card)); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .form { max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
 .form h3 { margin: 14px -14px 0; padding: 18px 14px 0; border-top: 1px solid var(--line); font-size: 15.5px; scroll-margin-top: 0; }
 .form h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }

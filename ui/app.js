@@ -904,10 +904,21 @@ $("#trash").addEventListener("click", e => {
 });
 
 // ---------- settings ----------
-$$("#settings h3").forEach(h => {  // the form is long: one link per section
+const setHeads = $$("#settings h3"), setNav = $("#setNav");
+let setAt = null;  // the section just clicked: the last ones are too short to reach the top
+function markSection() {
+  if (!setNav.offsetHeight) return;
+  const line = setNav.getBoundingClientRect().bottom + 30;
+  const at = setAt || [...setHeads].filter(h => h.getBoundingClientRect().top <= line).pop() || setHeads[0];
+  setHeads.forEach((h, i) => { const b = setNav.children[i], on = h === at; b.classList.toggle("on", on); on ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"); });
+}
+setHeads.forEach(h => {  // the form is long: one link per section, always in view
   const b = document.createElement("button"); b.type = "button"; b.textContent = h.firstChild.textContent.trim();
-  b.onclick = () => h.scrollIntoView({ behavior: "smooth", block: "start" }); $("#setNav").append(b);
+  b.onclick = () => { setAt = h; h.style.scrollMarginTop = setNav.offsetHeight + "px"; h.scrollIntoView({ behavior: "smooth", block: "start" }); markSection(); }; setNav.append(b);
 });
+$("main").addEventListener("scroll", markSection, { passive: true });
+["wheel", "pointerdown", "keydown"].forEach(t => $("main").addEventListener(t, e => { if (!e.target.closest("#setNav")) setAt = null; }, { passive: true }));
+new ResizeObserver(markSection).observe(setNav);
 const form = $("#settings");
 function fillSettings(s) {
   const env = new Set(s._env || []);
