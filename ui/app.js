@@ -986,19 +986,21 @@ window.addEventListener("focus", async () => {
   if (FF.path === "" && !FF.running) { const f = await call("ffmpeg_state"); if (f.path || f.running) setFfmpeg(f); }
 });
 // new version: asked for at start and every few hours; the button in Settings asks at once
-const U = { can: false, rel: null, skip: 0, st: {} };
+const U = { can: false, rel: null, skip: 0, st: {}, open: false };
 let upTimer = null;
 function drawUpdate() {
   const u = U.rel, s = U.st, on = !!u && (U.can || s.running), mb = n => Math.round(n / 1048576) + " MB";
   const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
   $$("[data-up]").forEach(b => {
     b.hidden = !on || (b.dataset.up !== "set" && !s.running && !s.error && U.skip >= u.build); if (b.hidden) return;
+    const dl = s.msg === "Đang tải";
     b.innerHTML = s.running
-      ? `<div class="grow"><b>${esc(s.msg)}…</b><span>${s.msg === "Đang tải" ? `${mb(s.done)} / ${mb(s.total)}` : "App sẽ tự đóng rồi mở lại, đừng tắt máy."}</span>
-          <div class="bar"><i style="width:${Math.min(100, s.done * 100 / (s.total || 1))}%"></i></div></div>${s.msg === "Đang tải" ? `<button class="btn ghost sm" type="button" data-upa="cancel">Huỷ</button>` : ""}`
-      : `<div class="grow"><b>${`Có bản mới: bản ${u.build}`}</b>${s.error ? `<span class="warn-text">${esc(s.error)}</span>` : u.news.length ? `<ul>${u.news.slice(0, 6).map(t => `<li class="lt">${bold(t)}</li>`).join("")}</ul>` : ""}
-          <span>App tự đóng rồi mở lại. Video đang tải dở sẽ tải tiếp, dữ liệu giữ nguyên.</span></div>
-        ${b.dataset.up !== "set" ? `<button class="btn ghost sm" type="button" data-upa="later">Để sau</button>` : ""}<button class="btn primary sm" type="button" data-upa="go">${s.error ? "Thử lại" : `Cập nhật (${mb(u.size)})`}</button>`;
+      ? `<div class="upline"><b>${dl ? "Đang tải bản mới" : esc(s.msg)}…</b>${dl ? `<span>${mb(s.done)} / ${mb(s.total)}</span>` : ""}
+          <div class="bar"><i style="width:${Math.min(100, s.done * 100 / (s.total || 1))}%"></i></div>${dl ? `<button class="btn ghost sm" type="button" data-upa="cancel">Huỷ</button>` : ""}</div>`
+      : `<div class="upline"><b>${`Có bản mới: bản ${u.build}`}</b><button class="upmore" type="button" data-upa="more" aria-expanded="${U.open}">${U.open ? "Thu gọn" : "Xem chi tiết"}</button><i class="grow"></i>
+          ${b.dataset.up !== "set" ? `<button class="btn ghost sm" type="button" data-upa="later">Để sau</button>` : ""}<button class="btn primary sm" type="button" data-upa="go">${s.error ? "Thử lại" : `Cập nhật (${mb(u.size)})`}</button></div>
+        ${s.error ? `<span class="warn-text">${esc(s.error)}</span>` : ""}
+        ${U.open ? `<div class="upinfo">${u.news.length ? `<ul>${u.news.slice(0, 6).map(t => `<li class="lt">${bold(t)}</li>`).join("")}</ul>` : ""}<span>App tự đóng rồi mở lại. Video đang tải dở sẽ tải tiếp, dữ liệu giữ nguyên.</span></div>` : ""}`;
   });
 }
 async function checkUpdate(byHand) {
@@ -1018,6 +1020,7 @@ function followUpdate() {
 $("#upCheck").onclick = async e => { const b = e.currentTarget; b.disabled = true; $("#upMsg").textContent = "Đang kiểm tra…"; await checkUpdate(true); b.disabled = false; };
 document.addEventListener("click", async e => {
   const a = e.target.closest("[data-upa]")?.dataset.upa; if (!a) return;
+  if (a === "more") { const at = e.target.closest("[data-up]"); U.open = !U.open; drawUpdate(); return at.querySelector(".upmore").focus(); }
   if (a === "later") { U.skip = U.rel.build; S.settings = (await call("save_settings", { update_skip: U.skip })).settings; return drawUpdate(); }
   if (a === "cancel") return call("update_cancel");
   U.st = await call("update_start"); drawUpdate(); followUpdate();

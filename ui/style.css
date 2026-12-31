@@ -77,8 +77,11 @@ textarea:focus, .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3p
 .chk input { accent-color: var(--accent); }
 .ffbox { margin-top: 12px; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius); background: color-mix(in srgb, var(--hot) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--hot) 38%, var(--line)); }
 .upbox { background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-#tab-dl > .upbox { margin: 12px 0; }
-.upbox ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } .upbox li b { display: inline; }
+#tab-dl > .upbox { margin: 10px 0; }
+.ffbox.upbox { display: block; padding: 5px 6px 5px 12px; font-size: 13px; }
+.upline { display: flex; align-items: center; gap: 8px; min-height: 28px; } .upline > * { flex: none; } .upline .grow { flex: 1; } .upline .bar { flex: 1; margin: 0 6px 0 0; }
+.upmore { border: 0; background: none; padding: 4px 6px; border-radius: 6px; color: var(--accent2); cursor: pointer; font-size: 12.5px; } .upmore:hover { text-decoration: underline; }
+.upinfo { padding: 4px 6px 6px 0; } .upinfo ul { margin: 0 0 6px; padding-left: 18px; } .upinfo li b { display: inline; }
 .ffbox[hidden] { display: none; }
 .ffbox .grow { flex: 1; min-width: 0; }
 .ffbox b { display: block; }
